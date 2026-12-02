@@ -130,7 +130,10 @@ final class PdfFacturePaiement {
                 {"Adresse", PdfFormats.valeur(societe != null ? societe.getAdresse() : null)},
                 {"Contact", PdfFormats.valeur(societe != null ? societe.getContact() : null)},
                 {"Mail", PdfFormats.valeur(societe != null ? societe.getEmail() : null)},
-                {"NIF / STAT / RCS", "..................  /  ..................  /  .................."}
+                {"NIF / STAT / RCS", societe != null
+                        ? PdfFormats.valeur(societe.getNif()) + " / " + PdfFormats.valeur(societe.getStat())
+                            + " / " + PdfFormats.valeur(societe.getRcs())
+                        : "- / - / -"}
         });
         PdfPCell cRef = PdfComposants.faCarte(st, "Informations", new String[][]{
                 {"Responsable", PdfFormats.valeur(demande != null

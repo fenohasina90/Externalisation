@@ -160,6 +160,9 @@ CREATE TABLE societe (
     email VARCHAR(150),
     fb VARCHAR(255),
     adresse VARCHAR(255),
+    nif VARCHAR(50) NULL,
+    stat VARCHAR(50) NULL,
+    rcs VARCHAR(50) NULL,
     date_creation DATE,
     nombre_personnel INT,
 

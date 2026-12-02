@@ -42,6 +42,15 @@ public class Societe {
     @Column(name = "adresse", length = 255)
     private String adresse;
 
+    @Column(name = "nif", length = 50)
+    private String nif;
+
+    @Column(name = "stat", length = 50)
+    private String stat;
+
+    @Column(name = "rcs", length = 50)
+    private String rcs;
+
     @Column(name = "date_creation")
     private LocalDate dateCreation;
 

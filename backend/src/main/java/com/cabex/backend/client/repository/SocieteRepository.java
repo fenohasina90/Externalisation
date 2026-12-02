@@ -22,7 +22,10 @@ public interface SocieteRepository extends JpaRepository<Societe, Integer> {
         WHERE (:recherche IS NULL
                OR LOWER(s.nomSociete) LIKE LOWER(CONCAT('%', :recherche, '%'))
                OR LOWER(COALESCE(s.activite, '')) LIKE LOWER(CONCAT('%', :recherche, '%'))
-               OR LOWER(COALESCE(s.contact, '')) LIKE LOWER(CONCAT('%', :recherche, '%')))
+               OR LOWER(COALESCE(s.contact, '')) LIKE LOWER(CONCAT('%', :recherche, '%'))
+               OR LOWER(COALESCE(s.nif, '')) LIKE LOWER(CONCAT('%', :recherche, '%'))
+               OR LOWER(COALESCE(s.stat, '')) LIKE LOWER(CONCAT('%', :recherche, '%'))
+               OR LOWER(COALESCE(s.rcs, '')) LIKE LOWER(CONCAT('%', :recherche, '%')))
           AND (:actif IS NULL OR s.actif = :actif)
           AND (:archive IS NULL
                OR (:archive = TRUE AND s.archivedAt IS NOT NULL)
@@ -39,6 +42,9 @@ public interface SocieteRepository extends JpaRepository<Societe, Integer> {
            OR LOWER(COALESCE(s.contact, '')) LIKE LOWER(CONCAT('%', :q, '%'))
            OR LOWER(COALESCE(s.email, '')) LIKE LOWER(CONCAT('%', :q, '%'))
            OR LOWER(COALESCE(s.activite, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+           OR LOWER(COALESCE(s.nif, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+           OR LOWER(COALESCE(s.stat, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+           OR LOWER(COALESCE(s.rcs, '')) LIKE LOWER(CONCAT('%', :q, '%'))
         ORDER BY s.nomSociete
         """)
     List<Societe> rechercherGlobale(@Param("q") String q, Pageable pageable);

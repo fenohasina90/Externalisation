@@ -270,6 +270,18 @@ export function ClientDetailPage() {
                 <b>{client.adresse || '—'}</b>
               </div>
               <div className="info-item">
+                <span>NIF</span>
+                <b>{client.nif || '—'}</b>
+              </div>
+              <div className="info-item">
+                <span>STAT</span>
+                <b>{client.stat || '—'}</b>
+              </div>
+              <div className="info-item">
+                <span>RCS</span>
+                <b>{client.rcs || '—'}</b>
+              </div>
+              <div className="info-item">
                 <span>Date de création</span>
                 <b>{formatDate(client.dateCreation)}</b>
               </div>

@@ -230,7 +230,7 @@ export function ClientsPage() {
                 type="text"
                 value={liste.recherche}
                 onChange={(e) => liste.setRecherche(e.target.value)}
-                placeholder="Client, contact, responsable…"
+                placeholder="Client, contact, NIF, STAT, RCS…"
               />
             </label>
             <label className="field filter-field">

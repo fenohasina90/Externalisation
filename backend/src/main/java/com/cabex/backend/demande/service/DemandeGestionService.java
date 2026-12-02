@@ -361,7 +361,7 @@ public class DemandeGestionService {
         demande = demandeRepository.save(demande);
 
         enviereHistorique(demande, STATUT_EN_ATTENTE,
-                "Demande créée" + (request.commentaire() != null ? " : " + request.commentaire() : null));
+                "Demande créée" + (request.commentaire() != null ? " : " + request.commentaire() : ""));
 
         for (CreateLigneRequest ligne : lignesDemandees) {
             String categorie = LigneServiceService.normaliserCategorie(ligne.categorie());

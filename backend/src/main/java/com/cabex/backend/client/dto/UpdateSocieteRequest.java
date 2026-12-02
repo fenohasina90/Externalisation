@@ -30,6 +30,15 @@ public record UpdateSocieteRequest(
         @Size(max = 255, message = "L'adresse ne doit pas dépasser 255 caractères")
         String adresse,
 
+        @Size(max = 50, message = "Le NIF ne doit pas dépasser 50 caractères")
+        String nif,
+
+        @Size(max = 50, message = "Le STAT ne doit pas dépasser 50 caractères")
+        String stat,
+
+        @Size(max = 50, message = "Le RCS ne doit pas dépasser 50 caractères")
+        String rcs,
+
         LocalDate dateCreation,
 
         @Positive(message = "Le nombre de personnel doit être positif")

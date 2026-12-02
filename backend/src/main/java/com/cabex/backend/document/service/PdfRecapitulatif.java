@@ -102,7 +102,11 @@ final class PdfRecapitulatif {
         PdfPCell entreprise = PdfComposants.faCarte(st, "Entreprise", new String[][]{
                 {"Société", PdfFormats.valeur(societe != null ? societe.getNomSociete() : null)},
                 {"Activités", PdfFormats.valeur(societe != null ? societe.getActivite() : null)},
-                {"Adresse", PdfFormats.valeur(societe != null ? societe.getAdresse() : null)}
+                {"Adresse", PdfFormats.valeur(societe != null ? societe.getAdresse() : null)},
+                {"NIF / STAT / RCS", societe != null
+                        ? PdfFormats.valeur(societe.getNif()) + " / " + PdfFormats.valeur(societe.getStat())
+                            + " / " + PdfFormats.valeur(societe.getRcs())
+                        : "- / - / -"}
         });
         PdfPCell contact = PdfComposants.faCarte(st, "Responsable & contact", new String[][]{
                 {"Responsable", PdfFormats.valeur(demande.getClientResponsable() != null
