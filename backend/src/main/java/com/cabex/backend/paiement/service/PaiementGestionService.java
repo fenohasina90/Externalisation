@@ -448,10 +448,15 @@ public class PaiementGestionService {
 
     private void validerReferencesMode(ModePaiement mode, String referenceVirement,
                                        String banque, String numeroCheque) {
-        if (MODE_VIREMENT.equalsIgnoreCase(mode.getCode())
-                && (referenceVirement == null || referenceVirement.isBlank())) {
-            throw new BusinessException(
-                    "La référence du virement est obligatoire pour un paiement par virement");
+        if (MODE_VIREMENT.equalsIgnoreCase(mode.getCode())) {
+            if (referenceVirement == null || referenceVirement.isBlank()) {
+                throw new BusinessException(
+                        "La référence du virement est obligatoire pour un paiement par virement");
+            }
+            if (banque == null || banque.isBlank()) {
+                throw new BusinessException(
+                        "La banque est obligatoire pour un paiement par virement");
+            }
         }
         if (MODE_CHEQUE.equalsIgnoreCase(mode.getCode())) {
             if (banque == null || banque.isBlank()) {

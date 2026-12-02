@@ -173,7 +173,7 @@ export function NouveauPaiementPage() {
     Boolean(datePaiement) &&
     montant > 0 &&
     !montantDepasse &&
-    (!estVirement || refVirement.trim().length > 0) &&
+    (!estVirement || (refVirement.trim().length > 0 && banque.trim().length > 0)) &&
     (!estCheque || (banque.trim().length > 0 && numeroCheque.trim().length > 0))
 
   function handleSubmit(e: FormEvent) {
@@ -209,8 +209,8 @@ export function NouveauPaiementPage() {
       setError(`Le montant ne peut pas dépasser le reste à payer (${reste}).`)
       return
     }
-    if (estVirement && refVirement.trim().length === 0) {
-      setError('La référence du virement est obligatoire pour un paiement par virement.')
+    if (estVirement && (refVirement.trim().length === 0 || banque.trim().length === 0)) {
+      setError('La référence du virement et la banque sont obligatoires pour un paiement par virement.')
       return
     }
     if (estCheque && (banque.trim().length === 0 || numeroCheque.trim().length === 0)) {
@@ -236,7 +236,7 @@ export function NouveauPaiementPage() {
           datePaiement,
           montantPaye: montant,
           referenceVirement: estVirement ? refVirement.trim() : null,
-          banque: estCheque ? banque.trim() : null,
+          banque: estCheque || estVirement ? banque.trim() : null,
           numeroCheque: estCheque ? numeroCheque.trim() : null,
           commentaire: commentaire.trim() ? commentaire.trim() : null,
         })
@@ -443,8 +443,11 @@ export function NouveauPaiementPage() {
                               onChange={() => {
                                 setModeId(m.id)
                                 if (m.code?.toUpperCase() !== VIREMENT) setRefVirement('')
-                                if (m.code?.toUpperCase() !== CHEQUE) {
+                                if (m.code?.toUpperCase() !== VIREMENT
+                                    && m.code?.toUpperCase() !== CHEQUE) {
                                   setBanque('')
+                                }
+                                if (m.code?.toUpperCase() !== CHEQUE) {
                                   setNumeroCheque('')
                                 }
                               }}
@@ -459,19 +462,34 @@ export function NouveauPaiementPage() {
                     </div>
 
                     {estVirement && (
-                      <label className="field form-grid__full">
-                        Référence du virement <span className="required">*</span>
-                        <input
-                          value={refVirement}
-                          onChange={(e) => setRefVirement(e.target.value)}
-                          placeholder="Ex. VIR-2026-1004"
-                          maxLength={150}
-                          required
-                        />
-                        <span className="form-help">
-                          Obligatoire pour un règlement par virement (150 caractères maximum).
-                        </span>
-                      </label>
+                      <>
+                        <label className="field">
+                          Référence du virement <span className="required">*</span>
+                          <input
+                            value={refVirement}
+                            onChange={(e) => setRefVirement(e.target.value)}
+                            placeholder="Ex. VIR-2026-1004"
+                            maxLength={150}
+                            required
+                          />
+                          <span className="form-help">
+                            Obligatoire pour un règlement par virement (150 caractères maximum).
+                          </span>
+                        </label>
+                        <label className="field">
+                          Banque <span className="required">*</span>
+                          <input
+                            value={banque}
+                            onChange={(e) => setBanque(e.target.value)}
+                            placeholder="Ex. BNI Madagascar"
+                            maxLength={150}
+                            required
+                          />
+                          <span className="form-help">
+                            Banque émettrice du virement.
+                          </span>
+                        </label>
+                      </>
                     )}
                     {estCheque && (
                       <>
@@ -622,10 +640,16 @@ export function NouveauPaiementPage() {
                 <strong>{modeChoisi?.libelle ?? '—'}</strong>
               </div>
               {estVirement && (
-                <div className="rc">
-                  <span>Réf. virement</span>
-                  <strong>{refVirement.trim() || '—'}</strong>
-                </div>
+                <>
+                  <div className="rc">
+                    <span>Réf. virement</span>
+                    <strong>{refVirement.trim() || '—'}</strong>
+                  </div>
+                  <div className="rc">
+                    <span>Banque</span>
+                    <strong>{banque.trim() || '—'}</strong>
+                  </div>
+                </>
               )}
               {estCheque && (
                 <>
