@@ -4,9 +4,11 @@ import com.cabex.backend.demande.dto.ChangeStatutRequest;
 import com.cabex.backend.demande.dto.CreateDemandeRequest;
 import com.cabex.backend.demande.dto.DemandeResponse;
 import com.cabex.backend.demande.dto.HistoriqueDemandeResponse;
+import com.cabex.backend.demande.dto.SituationFinanciereResponse;
 import com.cabex.backend.demande.dto.StatutResponse;
 import com.cabex.backend.demande.dto.UpdateDemandeRequest;
 import com.cabex.backend.demande.service.DemandeGestionService;
+import com.cabex.backend.demande.service.SituationFinanciereService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,9 +40,12 @@ import java.util.Map;
 public class DemandeController {
 
     private final DemandeGestionService demandeService;
+    private final SituationFinanciereService situationFinanciereService;
 
-    public DemandeController(DemandeGestionService demandeService) {
+    public DemandeController(DemandeGestionService demandeService,
+                             SituationFinanciereService situationFinanciereService) {
         this.demandeService = demandeService;
+        this.situationFinanciereService = situationFinanciereService;
     }
 
     @GetMapping
@@ -71,6 +76,15 @@ public class DemandeController {
             description = "Informations client, service, dates, tarif, statut, montant payé / restant")
     public ResponseEntity<DemandeResponse> getById(@PathVariable Integer id) {
         return ResponseEntity.ok(demandeService.getById(id));
+    }
+
+    @GetMapping("/{id}/situation-financiere")
+    @PreAuthorize("hasAuthority('DEMANDE_VIEW')")
+    @Operation(summary = "Situation financière d'une demande service par service",
+            description = "Montants calculés à partir des factures validées liées à chaque service ; "
+                    + "la situation globale suit les services encore en cours, avec priorité au retard")
+    public ResponseEntity<SituationFinanciereResponse> situationFinanciere(@PathVariable Integer id) {
+        return ResponseEntity.ok(situationFinanciereService.calculer(id));
     }
 
     @GetMapping("/reference/{reference}")

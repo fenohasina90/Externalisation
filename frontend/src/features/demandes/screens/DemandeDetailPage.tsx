@@ -14,12 +14,12 @@ import { commerciauxApi } from '@/features/commerciaux/services/commerciaux.serv
 import { servicesApi } from '@/features/services/services/services.service'
 import { ServiceFormModal } from '@/features/services/components/ServiceFormModal'
 import { PiecesJointes } from '@/features/documents'
-import { getLibelleTypePrestation } from '../constants/labels'
+import { classeSituationPaiement, getLibelleSituationPaiement, getLibelleTypePrestation } from '../constants/labels'
 import { ChangerStatutModal, DemandeStepper, DossierEntrepriseDetail,
   DossierTransactionImmobiliereDetail, FactureApercuModal, StatutDemandePill } from '../components'
 import type { FactureApercu } from '../components'
 import type { Demande, Facture, FactureValidee, InclusionDisponible, HistoriqueDemande, HistoriqueLigne,
-  LigneService, StatutDemande } from '../types'
+  LigneService, SituationFinanciere, SituationPaiement, StatutDemande } from '../types'
 import { dossierVersFormulaire, type Dossier } from '../types/dossier'
 import type { DossierTransactionImmobiliere } from '../types/dossierTransaction'
 import {
@@ -1827,11 +1827,18 @@ function DossierTransactionTab({ demande }: { demande: Demande }) {
   )
 }
 
-/** Vue globale des paiements de la demande (§7.2) : totaux + regroupement par service. */
+/** Vue globale des paiements : situation calculée côté backend à partir des factures validées. */
 function PaiementsTab({ demande }: { demande: Demande }) {
-  const lignes = demande.lignes ?? []
-  const totalPaye = lignes.reduce((s, l) => s + l.montantPaye, 0)
-  const solde = lignes.every((l) => l.resteAPayer <= 0) && lignes.length > 0
+  const { data: situation, loading } = useApi<SituationFinanciere | null>(
+    () => demandesApi.situationFinanciere(demande.id).catch(() => null),
+    [demande.id],
+  )
+
+  if (loading || !situation) {
+    return <Spinner label="Chargement de la situation financière…" />
+  }
+
+  const services = situation.services ?? []
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <section className="card card-pad">
@@ -1840,54 +1847,68 @@ function PaiementsTab({ demande }: { demande: Demande }) {
         </h3>
         <div className="info-grid">
           <div className="info-item">
-            <span>Montant total</span>
-            <b>{formatMontantMGA(demande.montantTotal)}</b>
+            <span>Montant facturé</span>
+            <b>{formatMontantMGA(situation.montantFacture)}</b>
           </div>
           <div className="info-item">
             <span>Total payé</span>
-            <b>{formatMontantMGA(totalPaye)}</b>
+            <b>{formatMontantMGA(situation.montantPaye)}</b>
           </div>
           <div className="info-item">
             <span>Reste à payer</span>
-            <b>{formatMontantMGA(demande.resteAPayer)}</b>
+            <b>{formatMontantMGA(situation.resteAPayer)}</b>
           </div>
           <div className="info-item">
             <span>Services concernés</span>
-            <b>{lignes.length}</b>
+            <b>{services.length}</b>
           </div>
           <div className="info-item">
-            <span>Statut financier</span>
+            <span>Situation financière</span>
             <b>
-              <span className={solde ? 'pill ok' : totalPaye > 0 ? 'pill warning' : 'pill wt'}>
-                ● {lignes.length === 0 ? '—' : solde ? 'Soldé' : totalPaye > 0 ? 'Partiel' : 'En attente'}
+              <span className={classeSituationPaiement(situation.situation as SituationPaiement)}>
+                ● {getLibelleSituationPaiement(situation.situation)}
               </span>
             </b>
           </div>
         </div>
       </section>
 
-      {lignes.map((l) => (
-        <section key={l.id} className="card card-pad">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong>{libelleLigne(l)}</strong>
-            <LignePill statut={l.statut} />
-          </div>
-          <div className="info-grid" style={{ marginTop: 8 }}>
-            <div className="info-item">
-              <span>{l.categorie === 'DEBOURS' ? 'Montant validé' : 'Tarif'}</span>
-              <b>{formatMontantMGA(l.tarif ?? l.montantDebours ?? 0)}</b>
-            </div>
-            <div className="info-item">
-              <span>Payé</span>
-              <b>{formatMontantMGA(l.montantPaye)}</b>
-            </div>
-            <div className="info-item">
-              <span>Reste</span>
-              <b>{formatMontantMGA(l.resteAPayer)}</b>
-            </div>
-          </div>
-        </section>
-      ))}
+      <section className="card card-pad">
+        <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700 }}>Suivi par service</h3>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Montant facturé</th>
+                <th>Payé</th>
+                <th>Reste</th>
+                <th>Situation de paiement</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.length === 0 ? (
+                <tr><td colSpan={5} className="text-muted">Aucun service à régler.</td></tr>
+              ) : services.map((s) => (
+                <tr key={s.ligneServiceId}>
+                  <td className="cell-strong">
+                    {s.libelle}
+                    <div className="cell-hint">{s.statutLigne ?? '—'}</div>
+                  </td>
+                  <td className="cell-number">{formatMontantMGA(s.montantFacture)}</td>
+                  <td className="cell-number">{formatMontantMGA(s.montantPaye)}</td>
+                  <td className="cell-number">{formatMontantMGA(s.resteAPayer)}</td>
+                  <td>
+                    <span className={classeSituationPaiement(s.situation as SituationPaiement)}>
+                      ● {getLibelleSituationPaiement(s.situation)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   )
 }

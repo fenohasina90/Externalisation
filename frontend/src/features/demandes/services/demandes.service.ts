@@ -13,6 +13,7 @@ import type {
   HistoriqueLigne,
   LigneService,
   ModeFacturation,
+  SituationFinanciere,
   Statut,
   UpdateDemandePayload,
   UpdateLignePayload,
@@ -53,6 +54,12 @@ export const demandesApi = {
     const { data } = await http.get<Demande>(
       `/demandes/reference/${encodeURIComponent(reference)}`,
     )
+    return data
+  },
+
+  /** Situation financière par service, calculée à partir des factures validées. */
+  async situationFinanciere(id: number): Promise<SituationFinanciere> {
+    const { data } = await http.get<SituationFinanciere>(`/demandes/${id}/situation-financiere`)
     return data
   },
 
