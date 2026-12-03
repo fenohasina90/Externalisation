@@ -4194,6 +4194,12 @@ body.page-responsables {
   color: var(--text-muted);
 }
 
+.facture-sousligne-forte {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
+}
+
 /* Onglet Facturation : cellule observation compacte (ellipse pour les commentaires longs) */
 .facture-observation {
   max-width: 260px;

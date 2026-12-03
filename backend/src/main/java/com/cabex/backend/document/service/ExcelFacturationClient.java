@@ -172,8 +172,13 @@ final class ExcelFacturationClient {
             hay.append(f.referenceFactureValidee() != null ? f.referenceFactureValidee() : "").append(' ');
             hay.append(f.referenceDemande() != null ? f.referenceDemande() : "").append(' ');
             f.objets().forEach(o -> hay.append(o.libelle() != null ? o.libelle() : "").append(' '));
-            f.paiements().forEach(p ->
-                    hay.append(p.referencePaiement() != null ? p.referencePaiement() : "").append(' '));
+            f.paiements().forEach(p -> {
+                    hay.append(p.referencePaiement() != null ? p.referencePaiement() : "").append(' ');
+                    hay.append(p.referenceVirement() != null ? p.referenceVirement() : "").append(' ');
+                    hay.append(p.numeroCheque() != null ? p.numeroCheque() : "").append(' ');
+                    hay.append(p.banque() != null ? p.banque() : "").append(' ');
+                    hay.append(p.commentaire() != null ? p.commentaire() : "").append(' ');
+            });
             return hay.toString().toLowerCase().contains(terme);
         };
         return fiches.stream()
@@ -418,14 +423,40 @@ final class ExcelFacturationClient {
         return ligne + 1;
     }
 
+    /** Mode + référence virement / n° chèque + banque, sur plusieurs lignes. */
+    private static String detailsModePaiement(FactureValideeFicheResponse.PaiementFicheItem p) {
+        StringBuilder sb = new StringBuilder(
+                p.libelleMode() != null && !p.libelleMode().isBlank() ? p.libelleMode() : "—");
+        String code = p.codeMode();
+        if (code != null && code.equalsIgnoreCase("VIREMENT")) {
+            if (p.banque() != null && !p.banque().isBlank()) {
+                sb.append(" : ").append(p.banque().trim());
+            }
+            if (p.referenceVirement() != null && !p.referenceVirement().isBlank()) {
+                sb.append("\nRéf : ").append(p.referenceVirement().trim());
+            }
+            
+        } else if (code != null && code.equalsIgnoreCase("CHEQUE")) {
+            if (p.banque() != null && !p.banque().isBlank()) {
+                sb.append(" : ").append(p.banque().trim());
+            }
+            if (p.numeroCheque() != null && !p.numeroCheque().isBlank()) {
+                sb.append("\nChèque n° ").append(p.numeroCheque().trim());
+            }
+            
+        }
+        return sb.toString();
+    }
+
     private static int ecrireReglement(XSSFSheet sheet, int ligne,
                                        FactureValideeFicheResponse.PaiementFicheItem p) {
         Row row = sheet.createRow(ligne);
-        row.setHeightInPoints(18f);
+        String details = detailsModePaiement(p);
+        row.setHeightInPoints(details.indexOf('\n') >= 0 ? 42f : 18f);
         setCell(row, 0, DATE_FMT.format(dateOrMin(p.datePaiement())), reglementIndente(sheet, 4));
         setCell(row, 1, p.referencePaiement(), reglementIndente(sheet, 4));
         setCell(row, 2, "Règlement", reglementTexteValeurColor(sheet));
-        setCell(row, 3, p.libelleMode() != null ? p.libelleMode() : "—", reglementIndente(sheet, 4));
+        setCell(row, 3, details, texteStandardMultiligne(sheet));
         setChiffre(row, 4, BigDecimal.ZERO, reglementNombre(sheet));
         setChiffre(row, 5,
                 p.montantPaye() != null ? p.montantPaye() : BigDecimal.ZERO, reglementNombre(sheet));
@@ -480,14 +511,17 @@ final class ExcelFacturationClient {
         zone.setHeightInPoints(70f);
 
         String[] labels = {"Client",
-                "Responsable Traitement — Dossiers Clients",
-                "Responsable Audit — Contrôleur de Gestion",
-                "Manager"};
-        int[] cols = {0, 2, 4, 6};
+                "Responsable Traitement — Dossier client",
+                "Responsable Audit — Contrôleur de gestion",
+                "Observation",
+                "Mode paiement"};
+        int[] cols = {0, 2, 4, 6, 8};
         for (int i = 0; i < labels.length; i++) {
             int col = cols[i];
-            sheet.addMergedRegion(new CellRangeAddress(sigRow, sigRow, col, col + 1));
-            sheet.addMergedRegion(new CellRangeAddress(sigRow + 1, sigRow + 1, col, col + 1));
+            if (col < 8) {
+                sheet.addMergedRegion(new CellRangeAddress(sigRow, sigRow, col, col + 1));
+                sheet.addMergedRegion(new CellRangeAddress(sigRow + 1, sigRow + 1, col, col + 1));
+            }
 
             Cell titreCell = titre.createCell(col);
             titreCell.setCellValue(labels[i]);

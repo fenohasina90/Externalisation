@@ -80,8 +80,13 @@ final class PdfFacturationClient {
             hay.append(f.referenceFactureValidee() != null ? f.referenceFactureValidee() : "").append(' ');
             hay.append(f.referenceDemande() != null ? f.referenceDemande() : "").append(' ');
             f.objets().forEach(o -> hay.append(o.libelle() != null ? o.libelle() : "").append(' '));
-            f.paiements().forEach(p ->
-                hay.append(p.referencePaiement() != null ? p.referencePaiement() : "").append(' '));
+            f.paiements().forEach(p -> {
+                hay.append(p.referencePaiement() != null ? p.referencePaiement() : "").append(' ');
+                hay.append(p.referenceVirement() != null ? p.referenceVirement() : "").append(' ');
+                hay.append(p.numeroCheque() != null ? p.numeroCheque() : "").append(' ');
+                hay.append(p.banque() != null ? p.banque() : "").append(' ');
+                hay.append(p.commentaire() != null ? p.commentaire() : "").append(' ');
+            });
             return hay.toString().toLowerCase().contains(terme);
         };
         return fiches.stream()
@@ -201,9 +206,10 @@ final class PdfFacturationClient {
         PdfStyleFacture signaturesStyle = new PdfStyleFacture(PdfStyleFacture.ECHELLES[0]);
         PdfPTable signatures = PdfComposants.signaturesStyle(signaturesStyle, signaturesStyle.hSignature,
                 new String[]{"Client"},
-                new String[]{"Responsable Traitement", "Dossiers Clients"},
-                new String[]{"Responsable Audit", "Contrôleur de Gestion"},
-                new String[]{"Manager"});
+                new String[]{"Responsable Traitement", "Dossier client"},
+                new String[]{"Responsable Audit", "Contrôleur de gestion"},
+                new String[]{"Observation"},
+                new String[]{"Mode paiement"});
         signatures.setSpacingBefore(40);
         return signatures;
     }
@@ -279,8 +285,7 @@ final class PdfFacturationClient {
         table.addCell(cellTd(date(p.datePaiement()), F_TD_ITALIQUE, null, false, 20f));
         table.addCell(cellTd(PdfFormats.valeur(p.referencePaiement()), F_TD_ITALIQUE, null, false, 20f));
         table.addCell(cellTd("Règlement", F_REGL, PdfTheme.VERT_PALE, false, 20f));
-        table.addCell(cellTd(p.libelleMode() != null ? p.libelleMode() : "—", F_TD_ITALIQUE, null,
-                false, 20f));
+        table.addCell(cellTd(detailsModePaiement(p), F_TD_GRAS, null, false, 20f));
         table.addCell(cellMontant("—", F_TD_ITALIQUE, null, false, false));
         table.addCell(cellMontant(PdfFormats.formatMontant(p.montantPaye()), F_TD_ITALIQUE, null,
                 false, false));
@@ -289,6 +294,33 @@ final class PdfFacturationClient {
         table.addCell(cellTd(
                 p.commentaire() != null && !p.commentaire().isBlank()
                         ? p.commentaire().trim() : "—", F_TD_ITALIQUE, null, false, 20f));
+    }
+
+    /** Mode + référence virement / n° chèque + banque, en plusieurs lignes lisibles. */
+    private static String detailsModePaiement(FactureValideeFicheResponse.PaiementFicheItem p) {
+        StringBuilder sb = new StringBuilder(
+                p.libelleMode() != null && !p.libelleMode().isBlank() ? p.libelleMode() : "—");
+        String code = p.codeMode();
+        if (code != null && code.equalsIgnoreCase("VIREMENT")) {
+            
+            if (p.banque() != null && !p.banque().isBlank()) {
+                sb.append(" : ").append(p.banque().trim());
+            }
+
+            if (p.referenceVirement() != null && !p.referenceVirement().isBlank()) {
+                sb.append("\nRéf : ").append(p.referenceVirement().trim());
+            }
+        } else if (code != null && code.equalsIgnoreCase("CHEQUE")) {
+            if (p.banque() != null && !p.banque().isBlank()) {
+                sb.append(" : ").append(p.banque().trim());
+            }
+
+            if (p.numeroCheque() != null && !p.numeroCheque().isBlank()) {
+                sb.append("\nChèque n° ").append(p.numeroCheque().trim());
+            }
+            
+        }
+        return sb.toString();
     }
 
     // ------------------------------------------------------------------
