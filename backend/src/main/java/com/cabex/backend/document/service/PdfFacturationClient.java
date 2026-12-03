@@ -28,19 +28,59 @@ import java.util.Locale;
  * tous les services facturés avec leur type (Prestation / Abonnement / Débours,
  * mois en fin pour l'abonnement). Le filtre de dates porte sur la date de chaque
  * facture, l'ordre des dates (croissant / décroissant) et la recherche libre.</p>
+ *
+ * <p>Mise en page : bandeau de synthèse (période, totaux), puis tableau où chaque
+ * facture est mise en évidence (fond teinté + filet de séparation) et ses
+ * règlements sont rendus en dessous, plus discrets.</p>
  */
 final class PdfFacturationClient {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final Font F_ROUGE = PdfTheme.font(8, Font.BOLD, PdfTheme.ROUGE);
-    private static final Font F_TH = PdfTheme.font(7, Font.BOLD, Color.WHITE);
-    private static final Font F_TD = PdfTheme.font(8, Font.NORMAL, PdfTheme.TEXTE);
-    private static final Font F_TD_GRAS = PdfTheme.font(8, Font.BOLD, PdfTheme.TEXTE);
-    private static final Font F_TD_ITALIQUE = PdfTheme.font(7, Font.ITALIC, PdfTheme.GRIS_TEXTE);
-    private static final Font F_PREST = PdfTheme.font(8, Font.BOLD, new java.awt.Color(0x1E4F8F));
-    private static final Font F_DEB = PdfTheme.font(8, Font.BOLD, new java.awt.Color(0x8A5200));
-    private static final Font F_ABO = PdfTheme.font(8, Font.BOLD, new java.awt.Color(0x1F6B3F));
-    private static final Font F_REGL = PdfTheme.font(7, Font.BOLD, new java.awt.Color(0x1F6B3F));
+
+    // --- Couleurs locales (en complément de PdfTheme) ---
+    private static final Color FOND_FACTURE = new Color(0xF2F5FA);
+    private static final Color FOND_TAG_FACTURE = new Color(0xE1E8F4);
+    private static final Color FOND_TOTAL = new Color(0xE6ECF5);
+    private static final Color BORDURE_FORTE = new Color(0xB8C2D0);
+    private static final Color GRIS_REGLEMENT = new Color(0x4A4A4A);
+    private static final Color VERT = new Color(0x1F6B3F);
+    private static final Color FOND_OK = new Color(0xE3F2E8);
+    private static final Color FOND_PARTIEL = new Color(0xFFF1D6);
+    private static final Color FOND_IMPAYE = new Color(0xFBE4E2);
+    private static final Color TEXTE_PARTIEL = new Color(0x8A5200);
+
+    // --- Polices du tableau ---
+    private static final Font F_ROUGE = PdfTheme.font(8.5f, Font.BOLD, PdfTheme.ROUGE);
+    private static final Font F_TH = PdfTheme.font(7.5f, Font.BOLD, Color.WHITE);
+    private static final Font F_TD = PdfTheme.font(8.5f, Font.NORMAL, PdfTheme.TEXTE);
+    private static final Font F_TD_GRAS = PdfTheme.font(8.5f, Font.BOLD, PdfTheme.TEXTE);
+    private static final Font F_PREST = PdfTheme.font(8.5f, Font.BOLD, new Color(0x1E4F8F));
+    private static final Font F_DEB = PdfTheme.font(8.5f, Font.BOLD, new Color(0x8A5200));
+    private static final Font F_ABO = PdfTheme.font(8.5f, Font.BOLD, new Color(0x1F6B3F));
+
+    // Règlements : même famille, plus petits, mais gris foncé (et non plus gris clair italique)
+    private static final Font F_REG_TXT = PdfTheme.font(8f, Font.NORMAL, GRIS_REGLEMENT);
+    private static final Font F_REG_DETAIL = PdfTheme.font(8f, Font.BOLD, GRIS_REGLEMENT);
+    private static final Font F_REG_MONTANT = PdfTheme.font(8f, Font.BOLD, VERT);
+    private static final Font F_REGL = PdfTheme.font(7.5f, Font.BOLD, VERT);
+    private static final Font F_FACT = PdfTheme.font(7.5f, Font.BOLD, PdfTheme.PRIMAIRE);
+
+    // Statuts
+    private static final Font F_ST_OK = PdfTheme.font(8f, Font.BOLD, VERT);
+    private static final Font F_ST_PARTIEL = PdfTheme.font(8f, Font.BOLD, TEXTE_PARTIEL);
+    private static final Font F_ST_IMPAYE = PdfTheme.font(8f, Font.BOLD, PdfTheme.ROUGE);
+
+    // Totaux
+    private static final Font F_TOT = PdfTheme.font(9.5f, Font.BOLD, PdfTheme.TEXTE);
+    private static final Font F_TOT_ROUGE = PdfTheme.font(9.5f, Font.BOLD, PdfTheme.ROUGE);
+
+    // Bandeau de synthèse
+    private static final Font F_CARTE_LABEL = PdfTheme.font(7f, Font.BOLD, PdfTheme.GRIS_TEXTE);
+    private static final Font F_CARTE_VALEUR = PdfTheme.font(13f, Font.BOLD, PdfTheme.TEXTE);
+    private static final Font F_CARTE_VALEUR_ROUGE = PdfTheme.font(13f, Font.BOLD, PdfTheme.ROUGE);
+    private static final Font F_CARTE_VALEUR_VERT = PdfTheme.font(13f, Font.BOLD, VERT);
+    private static final Font F_CARTE_PERIODE = PdfTheme.font(10.5f, Font.BOLD, PdfTheme.TEXTE);
+    private static final Font F_CARTE_SOUS = PdfTheme.font(7.5f, Font.NORMAL, PdfTheme.GRIS_TEXTE);
 
     private PdfFacturationClient() {
     }
@@ -138,7 +178,7 @@ final class PdfFacturationClient {
     /** Paragraphe de désignation multi-lignes : préfixe coloré selon le type. */
     private static com.lowagie.text.Paragraph paragrapheObjets(FactureValideeFicheResponse f) {
         com.lowagie.text.Paragraph p = new Paragraph();
-        p.setLeading(F_TD.getSize() * 1.35f);
+        p.setLeading(F_TD.getSize() * 1.4f);
         List<ObjetLigne> objets = f.objets();
         if (objets == null || objets.isEmpty()) {
             p.add(new com.lowagie.text.Chunk(PdfFormats.valeur(f.objet()) != null
@@ -156,18 +196,17 @@ final class PdfFacturationClient {
         return p;
     }
 
-    /** Cellule DESIGNATION colorée par type de ligne. */
+    /** Cellule DESIGNATION colorée par type de ligne (ligne de facture). */
     private static PdfPCell cellDesig(FactureValideeFicheResponse f) {
         PdfPCell c = new PdfPCell(paragrapheObjets(f));
-        c.setBorder(Rectangle.BOTTOM);
-        c.setBorderColor(PdfTheme.GRIS_BORDURE);
-        c.setBorderWidthBottom(0.5f);
-        c.setPaddingTop(4);
-        c.setPaddingBottom(4);
-        c.setPaddingLeft(14f);
+        c.setBackgroundColor(FOND_FACTURE);
+        c.setBorder(Rectangle.NO_BORDER);
+        c.setPaddingTop(5);
+        c.setPaddingBottom(5);
+        c.setPaddingLeft(6);
         c.setPaddingRight(6);
-        c.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        return c;
+        c.setVerticalAlignment(Element.ALIGN_TOP);
+        return facture(c);
     }
 
     private static String codeSociete(int id) {
@@ -198,6 +237,7 @@ final class PdfFacturationClient {
                     PdfTheme.F_PETIT_ITALIQUE));
             return;
         }
+        doc.add(synthese(fiches, debut, fin, asc));
         doc.add(tableau(fiches));
         doc.add(signatures());
     }
@@ -211,54 +251,122 @@ final class PdfFacturationClient {
                 new String[]{"Observation"},
                 new String[]{"Mode paiement"});
         signatures.setSpacingBefore(40);
+        // Évite que le bloc de signatures soit coupé entre deux pages
+        signatures.setKeepTogether(true);
         return signatures;
     }
+
+    // ------------------------------------------------------------------
+    // Bandeau de synthèse
+    // ------------------------------------------------------------------
+
+    /** Totaux {facturé, encaissé, reste à payer} sur les factures affichées. */
+    private static BigDecimal[] totaux(List<FactureValideeFicheResponse> fiches) {
+        BigDecimal facture = BigDecimal.ZERO;
+        BigDecimal paye = BigDecimal.ZERO;
+        for (FactureValideeFicheResponse f : fiches) {
+            facture = facture.add(nullToZero(f.montant()));
+            paye = paye.add(nullToZero(f.montantPaye()));
+        }
+        return new BigDecimal[]{facture, paye, facture.subtract(paye).max(BigDecimal.ZERO)};
+    }
+
+    private static String periode(LocalDate debut, LocalDate fin) {
+        if (debut == null && fin == null) {
+            return "Toutes les dates";
+        }
+        if (debut != null && fin != null) {
+            return "Du " + date(debut) + " au " + date(fin);
+        }
+        return debut != null ? "À partir du " + date(debut) : "Jusqu'au " + date(fin);
+    }
+
+    private static PdfPTable synthese(List<FactureValideeFicheResponse> fiches,
+                                      LocalDate debut, LocalDate fin, boolean asc) {
+        BigDecimal[] t = totaux(fiches);
+        int n = fiches.size();
+        String sousPeriode = n + (n > 1 ? " factures" : " facture") + "  ·  "
+                + (asc ? "du plus ancien au plus récent" : "du plus récent au plus ancien");
+
+        PdfPTable s = new PdfPTable(4);
+        s.setWidthPercentage(100);
+        s.setWidths(new float[]{1.7f, 1f, 1f, 1f});
+        s.setSpacingBefore(4);
+        s.setSpacingAfter(10);
+
+        s.addCell(carte("PÉRIODE", periode(debut, fin), sousPeriode,
+                F_CARTE_PERIODE, PdfTheme.PRIMAIRE));
+        s.addCell(carte("TOTAL FACTURÉ", PdfFormats.formatMontant(t[0]), null,
+                F_CARTE_VALEUR, PdfTheme.PRIMAIRE));
+        s.addCell(carte("TOTAL ENCAISSÉ", PdfFormats.formatMontant(t[1]), null,
+                F_CARTE_VALEUR_VERT, VERT));
+        s.addCell(carte("RESTE À PAYER", PdfFormats.formatMontant(t[2]), null,
+                t[2].signum() > 0 ? F_CARTE_VALEUR_ROUGE : F_CARTE_VALEUR,
+                t[2].signum() > 0 ? PdfTheme.ROUGE : PdfTheme.PRIMAIRE));
+        return s;
+    }
+
+    private static PdfPCell carte(String label, String valeur, String sous,
+                                  Font fontValeur, Color accent) {
+        PdfPCell c = new PdfPCell();
+        c.setBackgroundColor(FOND_FACTURE);
+        c.setBorder(Rectangle.LEFT);
+        c.setBorderColorLeft(accent);
+        c.setBorderWidthLeft(3f);
+        c.setPaddingTop(7);
+        c.setPaddingBottom(7);
+        c.setPaddingLeft(10);
+        c.setPaddingRight(8);
+        c.addElement(new Paragraph(label, F_CARTE_LABEL));
+        c.addElement(new Paragraph(valeur, fontValeur));
+        if (sous != null) {
+            c.addElement(new Paragraph(sous, F_CARTE_SOUS));
+        }
+        return c;
+    }
+
+    // ------------------------------------------------------------------
+    // Tableau
+    // ------------------------------------------------------------------
 
     private static PdfPTable tableau(List<FactureValideeFicheResponse> fiches) {
         PdfPTable table = new PdfPTable(9);
         table.setWidthPercentage(100);
-        table.setWidths(new float[]{0.78f, 1.16f, 0.8f, 1.66f, 0.72f, 0.68f, 0.66f, 0.72f, 0.92f});
+        table.setWidths(new float[]{0.8f, 1.2f, 0.78f, 1.95f, 0.85f, 0.85f, 0.8f, 0.78f, 0.95f});
         table.setHeaderRows(1);
-        table.setSpacingBefore(6);
+        table.setSpacingBefore(2);
 
-        th(table, "DATE FACTURE", Element.ALIGN_LEFT);
-        th(table, "RÉFÉRENCE FACTURE", Element.ALIGN_LEFT);
+        th(table, "DATE", Element.ALIGN_LEFT);
+        th(table, "RÉFÉRENCE", Element.ALIGN_LEFT);
         th(table, "TYPE", Element.ALIGN_LEFT);
         th(table, "DÉSIGNATION", Element.ALIGN_LEFT);
         th(table, "MONTANT FACTURÉ", Element.ALIGN_RIGHT);
         th(table, "MONTANT ENCAISSÉ", Element.ALIGN_RIGHT);
         th(table, "MONTANT IMPAYÉ", Element.ALIGN_RIGHT);
-        th(table, "ÉTAT DE PAIEMENT", Element.ALIGN_LEFT);
+        th(table, "ÉTAT DE PAIEMENT", Element.ALIGN_CENTER);
         th(table, "OBSERVATION", Element.ALIGN_LEFT);
 
-        BigDecimal totalFacture = BigDecimal.ZERO;
-        BigDecimal totalPaye = BigDecimal.ZERO;
         for (FactureValideeFicheResponse fiche : fiches) {
             ligneFacture(table, fiche);
             for (FactureValideeFicheResponse.PaiementFicheItem p : fiche.paiements()) {
                 ligneReglement(table, p);
             }
-            totalFacture = totalFacture.add(nullToZero(fiche.montant()));
-            totalPaye = totalPaye.add(nullToZero(fiche.montantPaye()));
         }
 
-        BigDecimal resteTotal = totalFacture.subtract(totalPaye).max(BigDecimal.ZERO);
+        BigDecimal[] t = totaux(fiches);
+        BigDecimal resteTotal = t[2];
 
-        PdfPCell lbl = cellTd("Totaux (vue courante)", F_TD_GRAS, null, true);
+        PdfPCell lbl = bandeauTotal(cellTd("TOTAL", F_TOT, FOND_TOTAL, true));
         lbl.setColspan(4);
-        lbl.setBorder(Rectangle.TOP);
-        lbl.setBorderColor(PdfTheme.PRIMAIRE);
-        lbl.setBorderWidthTop(1.2f);
-        lbl.setPaddingTop(6);
         table.addCell(lbl);
-        table.addCell(cellMontant(PdfFormats.formatMontant(totalFacture), F_TD_GRAS, null, true,
-                true));
-        table.addCell(cellMontant(PdfFormats.formatMontant(totalPaye), F_TD_GRAS, null, true,
-                true));
-        table.addCell(cellMontant(PdfFormats.formatMontant(resteTotal),
-                resteTotal.signum() > 0 ? F_ROUGE : F_TD_GRAS, null, true, true));
-        table.addCell(cellTd("", F_TD_GRAS, null, true));
-        table.addCell(cellTd("", F_TD_GRAS, null, true));
+        table.addCell(bandeauTotal(cellMontant(PdfFormats.formatMontant(t[0]), F_TOT, FOND_TOTAL,
+                true, true)));
+        table.addCell(bandeauTotal(cellMontant(PdfFormats.formatMontant(t[1]), F_TOT, FOND_TOTAL,
+                true, true)));
+        table.addCell(bandeauTotal(cellMontant(PdfFormats.formatMontant(resteTotal),
+                resteTotal.signum() > 0 ? F_TOT_ROUGE : F_TOT, FOND_TOTAL, true, true)));
+        table.addCell(bandeauTotal(cellTd("", F_TOT, FOND_TOTAL, true)));
+        table.addCell(bandeauTotal(cellTd("", F_TOT, FOND_TOTAL, true)));
         return table;
     }
 
@@ -267,33 +375,38 @@ final class PdfFacturationClient {
         BigDecimal paye = nullToZero(fiche.montantPaye());
         BigDecimal reste = nullToZero(fiche.resteAPayer());
 
-        table.addCell(cellTd(date(fiche.dateFactureValidee()), F_TD, null, false, 8f));
-        table.addCell(cellTd(PdfFormats.valeur(fiche.referenceFactureValidee()), F_TD_GRAS, null,
-                false, 8f));
-        table.addCell(cellTd("—", F_TD, null, false, 8f));
+        table.addCell(facture(cellTd(date(fiche.dateFactureValidee()), F_TD, FOND_FACTURE, false)));
+        table.addCell(facture(cellTd(PdfFormats.valeur(fiche.referenceFactureValidee()), F_TD_GRAS,
+                FOND_FACTURE, false)));
+        table.addCell(facture(cellTd("Facture", F_FACT, FOND_TAG_FACTURE, false)));
         table.addCell(cellDesig(fiche));
-        table.addCell(cellMontant(PdfFormats.formatMontant(montant), F_TD, null, false, false));
-        table.addCell(cellMontant(PdfFormats.formatMontant(paye), F_TD, null, false, false));
-        table.addCell(cellMontant(PdfFormats.formatMontant(reste),
-                reste.signum() > 0 ? F_ROUGE : F_TD, null, false, false));
-        table.addCell(cellTd(statutFacture(montant, paye), F_TD, null, false, 8f));
-        table.addCell(cellTd("—", F_TD, null, false, 8f));
+        table.addCell(facture(cellMontant(PdfFormats.formatMontant(montant), F_TD_GRAS, FOND_FACTURE,
+                false, false)));
+        table.addCell(facture(cellMontant(PdfFormats.formatMontant(paye), F_TD, FOND_FACTURE,
+                false, false)));
+        table.addCell(facture(cellMontant(PdfFormats.formatMontant(reste),
+                reste.signum() > 0 ? F_ROUGE : F_TD, FOND_FACTURE, false, false)));
+        table.addCell(facture(cellStatut(statutFacture(montant, paye))));
+        table.addCell(facture(cellTd("", F_TD, FOND_FACTURE, false)));
     }
 
     private static void ligneReglement(PdfPTable table,
                                        FactureValideeFicheResponse.PaiementFicheItem p) {
-        table.addCell(cellTd(date(p.datePaiement()), F_TD_ITALIQUE, null, false, 20f));
-        table.addCell(cellTd(PdfFormats.valeur(p.referencePaiement()), F_TD_ITALIQUE, null, false, 20f));
-        table.addCell(cellTd("Règlement", F_REGL, PdfTheme.VERT_PALE, false, 20f));
-        table.addCell(cellTd(detailsModePaiement(p), F_TD_GRAS, null, false, 20f));
-        table.addCell(cellMontant("—", F_TD_ITALIQUE, null, false, false));
-        table.addCell(cellMontant(PdfFormats.formatMontant(p.montantPaye()), F_TD_ITALIQUE, null,
+        // Seule la date est décalée : les autres colonnes restent alignées sur leur en-tête
+        table.addCell(cellTd(date(p.datePaiement()), F_REG_TXT, null, false, 14f));
+        table.addCell(cellTd(PdfFormats.valeur(p.referencePaiement()), F_REG_TXT, null, false));
+        table.addCell(cellTd("Règlement", F_REGL, PdfTheme.VERT_PALE, false));
+        table.addCell(cellTd(detailsModePaiement(p), F_REG_DETAIL, null, false));
+        table.addCell(cellMontant("", F_REG_TXT, null, false, false));
+        table.addCell(cellMontant(PdfFormats.formatMontant(p.montantPaye()), F_REG_MONTANT, null,
                 false, false));
-        table.addCell(cellMontant("—", F_TD_ITALIQUE, null, false, false));
-        table.addCell(cellTd("Encaissé", F_TD_ITALIQUE, null, false, 20f));
+        table.addCell(cellMontant("", F_REG_TXT, null, false, false));
+        PdfPCell encaisse = cellTd("Encaissé", F_REGL, null, false);
+        encaisse.setHorizontalAlignment(Element.ALIGN_CENTER);
+        table.addCell(encaisse);
         table.addCell(cellTd(
                 p.commentaire() != null && !p.commentaire().isBlank()
-                        ? p.commentaire().trim() : "—", F_TD_ITALIQUE, null, false, 20f));
+                        ? p.commentaire().trim() : "", F_REG_TXT, null, false));
     }
 
     /** Mode + référence virement / n° chèque + banque, en plusieurs lignes lisibles. */
@@ -302,7 +415,7 @@ final class PdfFacturationClient {
                 p.libelleMode() != null && !p.libelleMode().isBlank() ? p.libelleMode() : "—");
         String code = p.codeMode();
         if (code != null && code.equalsIgnoreCase("VIREMENT")) {
-            
+
             if (p.banque() != null && !p.banque().isBlank()) {
                 sb.append(" : ").append(p.banque().trim());
             }
@@ -318,7 +431,7 @@ final class PdfFacturationClient {
             if (p.numeroCheque() != null && !p.numeroCheque().isBlank()) {
                 sb.append("\nChèque n° ").append(p.numeroCheque().trim());
             }
-            
+
         }
         return sb.toString();
     }
@@ -337,13 +450,62 @@ final class PdfFacturationClient {
         c.setBorder(Rectangle.BOTTOM);
         c.setBorderColor(PdfTheme.VERT_MARQUE);
         c.setBorderWidthBottom(1.5f);
-        c.setPaddingTop(6);
-        c.setPaddingBottom(6);
+        c.setPaddingTop(7);
+        c.setPaddingBottom(7);
         c.setPaddingLeft(6);
         c.setPaddingRight(6);
         c.setHorizontalAlignment(alignement);
         c.setVerticalAlignment(Element.ALIGN_MIDDLE);
         table.addCell(c);
+    }
+
+    /** Met en évidence une ligne de facture : filet de séparation en haut, pas de filet bas. */
+    private static PdfPCell facture(PdfPCell c) {
+        c.setBorder(Rectangle.TOP);
+        c.setBorderColor(BORDURE_FORTE);
+        c.setBorderWidthTop(0.8f);
+        c.setBorderWidthBottom(0f);
+        c.setPaddingTop(5);
+        c.setPaddingBottom(5);
+        return c;
+    }
+
+    /** Bandeau de total : fond teinté, filet épais en haut, marges plus généreuses. */
+    private static PdfPCell bandeauTotal(PdfPCell c) {
+        c.setBackgroundColor(FOND_TOTAL);
+        c.setBorder(Rectangle.TOP);
+        c.setBorderColor(PdfTheme.PRIMAIRE);
+        c.setBorderWidthTop(1.2f);
+        c.setPaddingTop(7);
+        c.setPaddingBottom(7);
+        return c;
+    }
+
+    /** Pastille d'état de paiement : texte et fond colorés selon le statut. */
+    private static PdfPCell cellStatut(String statut) {
+        Font police;
+        Color fond;
+        switch (statut) {
+            case "Soldée" -> {
+                police = F_ST_OK;
+                fond = FOND_OK;
+            }
+            case "Partielle" -> {
+                police = F_ST_PARTIEL;
+                fond = FOND_PARTIEL;
+            }
+            case "Impayée" -> {
+                police = F_ST_IMPAYE;
+                fond = FOND_IMPAYE;
+            }
+            default -> {
+                police = F_TD;
+                fond = FOND_FACTURE;
+            }
+        }
+        PdfPCell c = cellTd(statut, police, fond, false);
+        c.setHorizontalAlignment(Element.ALIGN_CENTER);
+        return c;
     }
 
     /** Cellule de corps ; les retours à la ligne dans le texte sont honorés (désignation multi-lignes). */
@@ -361,7 +523,7 @@ final class PdfFacturationClient {
         c.setPaddingBottom(4);
         c.setPaddingLeft(6 + indentGauche);
         c.setPaddingRight(6);
-        c.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        c.setVerticalAlignment(Element.ALIGN_TOP);
         if (total) {
             c.setBorder(Rectangle.NO_BORDER);
         }
@@ -388,7 +550,7 @@ final class PdfFacturationClient {
     /** Texte multi-lignes en Paragraph : préserve les sauts de ligne (désignation par service). */
     private static Paragraph paragrapheMultiline(String texte, Font police) {
         Paragraph p = new Paragraph();
-        p.setLeading(police.getSize() * 1.35f);
+        p.setLeading(police.getSize() * 1.4f);
         String[] lignes = texte != null ? texte.split("\n", -1) : new String[]{"—"};
         for (int i = 0; i < lignes.length; i++) {
             p.add(new com.lowagie.text.Chunk(lignes[i], police));
