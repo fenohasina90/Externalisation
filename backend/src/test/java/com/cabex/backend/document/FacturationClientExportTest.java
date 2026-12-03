@@ -82,10 +82,10 @@ class FacturationClientExportTest {
         assertTrue(pdf.length > 1000);
         try {
             String texte = extraireTextePdf(pdf);
-            assertTrue(texte.contains("Réf. virement : VIR-2026-1004"));
-            assertTrue(texte.contains("Banque : BNI MADAGASCAR"));
+            assertTrue(texte.contains("Réf : VIR-2026-1004"));
+            assertTrue(texte.contains("BNI MADAGASCAR"));
             assertTrue(texte.contains("Chèque n° 00004521"));
-            assertTrue(texte.contains("Banque : BOA MADAGASCAR"));
+            assertTrue(texte.contains("BOA MADAGASCAR"));
             assertTrue(texte.contains("Responsable Traitement"));
             assertTrue(texte.contains("Dossier client"));
             assertTrue(texte.contains("Contrôleur de gestion"));

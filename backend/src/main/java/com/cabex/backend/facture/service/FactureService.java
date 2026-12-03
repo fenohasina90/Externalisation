@@ -1423,6 +1423,13 @@ public class FactureService {
     @Transactional
     public FactureResponse valider(Integer factureId, String commentaire, BigDecimal montantValide,
                                     List<com.cabex.backend.facture.dto.ValiderFactureLigneRequest> lignesValidees) {
+        return valider(factureId, commentaire, montantValide, lignesValidees, null);
+    }
+
+    @Transactional
+    public FactureResponse valider(Integer factureId, String commentaire, BigDecimal montantValide,
+                                    List<com.cabex.backend.facture.dto.ValiderFactureLigneRequest> lignesValidees,
+                                    LocalDate dateValidation) {
         Facture facture = getFacture(factureId);
         if (!FACTURE_PROFORMA.equals(facture.getStatut())) {
             throw new BusinessException(
@@ -1527,7 +1534,9 @@ public class FactureService {
         facture.setStatut(FACTURE_VALIDEE);
         factureRepository.save(facture);
 
-        LocalDateTime valideLe = LocalDateTime.now();
+        LocalDateTime valideLe = dateValidation != null
+                ? dateValidation.atStartOfDay()
+                : LocalDateTime.now();
         com.cabex.backend.facture.entity.FactureValidee validee =
                 com.cabex.backend.facture.entity.FactureValidee.builder()
                         .referenceFactureValidee(genererReferenceValidee(valideLe.getYear()))

@@ -63,6 +63,12 @@ function libelleLigne(ligne: LigneService): string {
   return ligne.libelleLigne ?? ligne.nomService ?? '—'
 }
 
+/** Date du jour au format AAAA-MM-JJ (heure locale, pas UTC). */
+function dateDuJour(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function LignePill({ statut }: { statut: string | null }) {
   if (!statut) return <span className="pill wt">● En préparation</span>
   const classe =
@@ -487,6 +493,8 @@ function FacturesTab({
   const [validationEnCours, setValidationEnCours] = useState(false)
   /** Tarif saisi par ligne service (défaut = tarif proforma). */
   const [tarifsModifies, setTarifsModifies] = useState<Record<number, number | ''>>({})
+  /** Date de validation saisie manuellement (par défaut : aujourd'hui). */
+  const [dateValidation, setDateValidation] = useState(dateDuJour)
   const [apercu, setApercu] = useState<FactureApercu | null>(null)
   const navigate = useNavigate()
   const { data: facturesValidees, reload: reloadValidees } = useApi<FactureValidee[]>(
@@ -522,6 +530,10 @@ function FacturesTab({
     .reduce((s, l) => s + tarifEffectif(l), 0)
 
   const handleValiderTout = async () => {
+    if (!dateValidation) {
+      onErreur('La date de validation est obligatoire.')
+      return
+    }
     setConfirmValidation(false)
     setValidationEnCours(true)
     try {
@@ -530,7 +542,7 @@ function FacturesTab({
           ligneServiceId: l.ligneServiceId,
           montant: tarifEffectif(l),
         }))
-        await facturesApi.valider(f.id, null, null, lignes)
+        await facturesApi.valider(f.id, null, null, lignes, dateValidation)
       }
       onMessage(
         proformas.length === 1
@@ -538,6 +550,7 @@ function FacturesTab({
           : `${proformas.length} factures validées.`,
       )
       setTarifsModifies({})
+      setDateValidation(dateDuJour())
       onChange()
     } catch (err) {
       onErreur(err instanceof Error ? err.message : 'Échec de la validation')
@@ -810,6 +823,18 @@ function FacturesTab({
         details={
           proformas.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12, maxHeight: 360, overflowY: 'auto' }}>
+              <label className="field" style={{ margin: 0 }}>
+                Date de validation <span className="required">*</span>
+                <input
+                  type="date"
+                  value={dateValidation}
+                  onChange={(e) => setDateValidation(e.target.value)}
+                  required
+                />
+                <span className="form-help">
+                  Par défaut la date du jour ; modifiable, y compris pour une validation rétroactive.
+                </span>
+              </label>
               <p className="section-note" style={{ margin: 0, fontSize: 12 }}>
                 Ajustez chaque montant validé (défaut = tarif proforma). Le tarif du service passe
                 à cette valeur ; la valeur dans le proforma ne change pas.
@@ -881,6 +906,7 @@ function FacturesTab({
         onAnnuler={() => {
           setConfirmValidation(false)
           setTarifsModifies({})
+          setDateValidation(dateDuJour())
         }}
         onConfirmer={() => void handleValiderTout()}
       />

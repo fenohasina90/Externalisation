@@ -170,11 +170,13 @@ export const facturesApi = {
     commentaire?: string | null,
     montant?: number | null,
     lignes?: ValiderFactureLignePayload[],
+    dateValidation?: string | null,
   ): Promise<Facture> {
     const { data } = await http.put<Facture>(`/factures/${id}/valider`, {
       commentaire: commentaire ?? null,
       montant: montant ?? null,
       lignes: lignes ?? null,
+      dateValidation: dateValidation ?? null,
     })
     return data
   },

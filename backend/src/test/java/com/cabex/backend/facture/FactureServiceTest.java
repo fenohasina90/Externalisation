@@ -159,6 +159,25 @@ class FactureServiceTest {
     }
 
     @Test
+    void validerAvecDateSaisieUtiliseCetteDate() {
+        DemandeService demande = demande();
+        Facture facture = Facture.builder().id(1).demande(demande)
+                .referenceFacture("PRO-2026-00001").montant(new BigDecimal("2000000"))
+                .statut("PROFORMA").build();
+        LigneService ligne = ligne(1, demande, "2000000");
+        ligne.setFacture(facture);
+        when(factureRepository.findById(1)).thenReturn(Optional.of(facture));
+        when(ligneRepository.findByDemandeId(17)).thenReturn(List.of(ligne));
+
+        var reponse = service.valider(1, null, null, null,
+                java.time.LocalDate.of(2025, 12, 31));
+
+        assertTrue(reponse.referenceFactureValidee().endsWith("EXT/TNR/2025"));
+        verify(factureValideeRepository).save(argThat(v ->
+                java.time.LocalDate.of(2025, 12, 31).equals(v.getValideLe().toLocalDate())));
+    }
+
+    @Test
     void validerMontantDifferentDuProformaOk() {
         DemandeService demande = demande();
         Facture facture = Facture.builder().id(1).demande(demande)
