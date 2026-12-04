@@ -255,6 +255,44 @@ public class FactureService {
     }
 
     /**
+     * Change le mode de facturation d'une demande encore modifiable : les
+     * proformas EN_ATTENTE existantes sont supprimées puis régénérées selon le
+     * nouveau mode. Une proforma déjà validée bloque l'opération.
+     */
+    @Transactional
+    public void changerModeFacturation(Integer demandeId, String mode) {
+        String nouveauMode = normaliserMode(mode);
+        DemandeService demande = verifierDemande(demandeId);
+        exigerEnAttente(demande);
+        List<Facture> factures = factureRepository.findByDemandeId(demandeId);
+        if (factures.isEmpty()) {
+            return;
+        }
+        for (Facture facture : factures) {
+            if (!FACTURE_PROFORMA.equals(facture.getStatut())) {
+                throw new BusinessException("La facture " + facture.getReferenceFacture()
+                        + " est déjà validée : changement de mode impossible");
+            }
+        }
+        String modeActuel = factures.get(0).getModeFacturation();
+        if (nouveauMode.equalsIgnoreCase(modeActuel)) {
+            return;
+        }
+        for (Facture facture : factures) {
+            if (facture.getLignes() != null) {
+                for (LigneService ligne : facture.getLignes()) {
+                    ligne.setFacture(null);
+                    ligneRepository.save(ligne);
+                }
+            }
+            factureRepository.delete(facture);
+        }
+        factureRepository.flush();
+        genererPourDemande(demandeId, nouveauMode);
+        auditService.log(AuditActions.UPDATE, "FACTURE", "Facture", null, modeActuel, nouveauMode);
+    }
+
+    /**
      * Actualise les montants après ajout/modification/retrait d'une ligne.
      * Bloqué dès que la demande a quitté EN_ATTENTE ou qu'une facture est validée.
      */

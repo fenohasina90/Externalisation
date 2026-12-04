@@ -434,22 +434,53 @@ public class DemandeGestionService {
             throw new BusinessException(
                     "La demande ne peut être modifiée que quand elle est EN_ATTENTE");
         }
+        var factures = factureService.listerParDemande(id);
+        if (factures.stream().anyMatch(f -> f.statut() != null && !"PROFORMA".equals(f.statut()))) {
+            throw new BusinessException(
+                    "Une facture proforma est déjà validée : la demande n'est plus modifiable");
+        }
 
-        demande.setCommentaire(request.commentaire());
-
-        if (request.commercialId() != null) {
-            Commercial commercial = commercialRepository.findById(request.commercialId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            ErrorMessages.introuvable("Commercial", request.commercialId())));
+        java.util.List<String> changements = new java.util.ArrayList<>();
+        Integer ancienResponsable = demande.getClientResponsable() != null
+                ? demande.getClientResponsable().getId() : null;
+        if (!java.util.Objects.equals(ancienResponsable, request.clientResponsableId())) {
+            demande.setClientResponsable(
+                    validateResponsable(request.clientResponsableId(), demande.getSociete()));
+            changements.add("responsable client");
+        }
+        Integer ancienCommercial = demande.getCommercial() != null
+                ? demande.getCommercial().getId() : null;
+        if (!java.util.Objects.equals(ancienCommercial, request.commercialId())) {
+            Commercial commercial = request.commercialId() == null ? null
+                    : commercialRepository.findById(request.commercialId())
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    ErrorMessages.introuvable("Commercial", request.commercialId())));
             demande.setCommercial(commercial);
+            changements.add("commercial");
+        }
+        if (!java.util.Objects.equals(demande.getDateDemande(), request.dateDemande())) {
+            demande.setDateDemande(request.dateDemande());
+            changements.add("date de demande");
+        }
+        if (!java.util.Objects.equals(demande.getCommentaire(), request.commentaire())) {
+            demande.setCommentaire(request.commentaire());
+            changements.add("commentaire");
+        }
+        if (request.modeFacturation() != null && !factures.isEmpty()) {
+            String modeActuel = factures.get(0).modeFacturation();
+            if (!request.modeFacturation().equalsIgnoreCase(modeActuel)) {
+                factureService.changerModeFacturation(id, request.modeFacturation());
+                changements.add("mode de facturation : " + modeActuel + " → " + request.modeFacturation());
+            }
         }
 
         demande = demandeRepository.save(demande);
-
-        auditService.log(AuditActions.UPDATE, "DEMANDE", "DemandeService",
-                Long.valueOf(demande.getId()), null,
-                toResponse(demande).referenceDemande());
-
+        if (!changements.isEmpty()) {
+            String resume = "Demande modifiée : " + String.join(", ", changements);
+            enviereHistorique(demande, statutActuel, resume);
+            auditService.log(AuditActions.UPDATE, "DEMANDE", "DemandeService",
+                    Long.valueOf(demande.getId()), "Demande avant modification", resume);
+        }
         return toResponse(demande);
     }
 

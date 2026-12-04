@@ -125,6 +125,7 @@ export function DemandeDetailPage() {
   }
 
   const modifiable = demande.statutActuel === 'EN_ATTENTE'
+  const proformaValidee = (factures ?? []).some((f) => f.statut === 'VALIDEE')
   const progression =
     (demande.montantTotal ?? 0) === 0
       ? 0
@@ -250,11 +251,11 @@ export function DemandeDetailPage() {
           <button type="button" className="btn-ghost" onClick={() => void telechargerRecapitulatif()}>
             Récapitulatif PDF
           </button>
-          {modifiable && (
+          {modifiable && !proformaValidee && (
             <Can permission="DEMANDE_UPDATE">
-              <button type="button" className="btn-ghost" onClick={() => setEditOpen(true)}>
+              <Link to={`/demandes/${encodeURIComponent(demande.referenceDemande)}/modifier`} className="btn-ghost">
                 Modifier
-              </button>
+              </Link>
             </Can>
           )}
           <Can permission="DEMANDE_STATUS_UPDATE">
@@ -344,7 +345,6 @@ export function DemandeDetailPage() {
       {onglet === 'services' && (
         <ServicesTab
           demande={demande}
-          factures={factures ?? []}
           onChange={() => {
             toutRecharger()
           }}
@@ -657,9 +657,7 @@ function FacturesTab({
         </h3>
         {validees.length === 0 && (
           <p className="section-note" style={{ margin: 0 }}>
-            Aucune facture validée sur cette demande pour l&apos;instant. La proforma
-            se valide ci-dessus ; une facture débours est créée automatiquement à la
-            validation de son montant (onglet Services).
+            Aucune facture validée sur cette demande pour l&apos;instant.
           </p>
         )}
         {validees.length > 0 && (
@@ -831,13 +829,10 @@ function FacturesTab({
                   onChange={(e) => setDateValidation(e.target.value)}
                   required
                 />
-                <span className="form-help">
-                  Par défaut la date du jour ; modifiable, y compris pour une validation rétroactive.
-                </span>
+                
               </label>
               <p className="section-note" style={{ margin: 0, fontSize: 12 }}>
-                Ajustez chaque montant validé (défaut = tarif proforma). Le tarif du service passe
-                à cette valeur ; la valeur dans le proforma ne change pas.
+                Ajustez chaque montant validé.
               </p>
               {proformas.map((f) => {
                 const totalF = f.lignes.reduce((s, l) => s + tarifEffectif(l), 0)
@@ -919,28 +914,17 @@ function FacturesTab({
 }
 function ServicesTab({
   demande,
-  factures,
   onChange,
   onErreur,
   onMessage,
   onVoirFacturesMensuelles,
 }: {
   demande: Demande
-  factures: Facture[]
   onChange: () => void
   onErreur: (message: string | null) => void
   onMessage: (message: string | null) => void
   onVoirFacturesMensuelles?: () => void
 }) {
-  const modifiable = demande.statutActuel === 'EN_ATTENTE'
-  const statutFacture = new Map(factures.map((f) => [f.id, f.statut]))
-  /** Ligne figée : facture validée (ni modification, ni retrait, ni plan à refaire). */
-  const fige = (ligne: LigneService): boolean => {
-    if (ligne.factureId === null) return false
-    return statutFacture.get(ligne.factureId) !== 'PROFORMA'
-  }
-  const toutFige = (demande.lignes ?? []).length > 0
-    && (demande.lignes ?? []).every((l) => fige(l))
   const { data: facturesValidees } = useApi<FactureValidee[]>(
     () => (demande?.id ? facturesValideesApi.list(demande.id).catch(() => []) : Promise.resolve([])),
     [demande?.id],
@@ -978,9 +962,6 @@ function ServicesTab({
         reste: f.resteAPayer,
       }))
   const [edition, setEdition] = useState<LigneService | null>(null)
-  const contientTypeSolo = (demande.lignes ?? []).some((l) =>
-    estTypeServiceSolo(l.typeService),
-  )
   const [retrait, setRetrait] = useState<LigneService | null>(null)
   const [traitement, setTraitement] = useState(false)
 
@@ -1065,24 +1046,11 @@ function ServicesTab({
           key={ligne.id}
           demandeId={demande.id}
           ligne={ligne}
-          modifiable={ligne.categorie === 'DEBOURS' ? ligne.statut === 'EN_ATTENTE' : modifiable && !fige(ligne)}
-          onEdit={() => setEdition(ligne)}
-          onRemove={() => setRetrait(ligne)}
           onValiderDebours={() => setValidationDebours(ligne)}
           onAnnulerDebours={() => setAnnulationDebours(ligne)}
           onTerminerAbonnement={() => setTerminaisonAbo(ligne)}
         />
       ))}
-      {modifiable && !toutFige && !contientTypeSolo && (
-        <Can permission="DEMANDE_UPDATE">
-          <div>
-            <button type="button" className="btn-ghost" onClick={() => setAjoutOuvert(true)}>
-              + Ajouter une ligne
-            </button>
-          </div>
-        </Can>
-      )}
-
       <LigneFormModal
         open={ajoutOuvert || edition !== null}
         ligne={edition}
@@ -1214,18 +1182,12 @@ function ServicesTab({
 function LigneCard({
   demandeId,
   ligne,
-  modifiable,
-  onEdit,
-  onRemove,
   onValiderDebours,
   onAnnulerDebours,
   onTerminerAbonnement,
 }: {
   demandeId: number
   ligne: LigneService
-  modifiable: boolean
-  onEdit: () => void
-  onRemove: () => void
   onValiderDebours: () => void
   onAnnulerDebours: () => void
   onTerminerAbonnement: () => void
@@ -1338,18 +1300,6 @@ function LigneCard({
 
       {voirHistorique && <LigneHistorique demandeId={demandeId} ligneId={ligne.id} />}
 
-      {modifiable && (
-        <Can permission="DEMANDE_UPDATE">
-          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <button type="button" className="btn-ghost" onClick={onEdit}>
-              Modifier
-            </button>
-            <button type="button" className="btn-ghost" onClick={onRemove}>
-              Retirer
-            </button>
-          </div>
-        </Can>
-      )}
     </section>
   )
 }
@@ -2199,8 +2149,7 @@ function FacturesAbonnementSection({
       <section className="card card-pad">
         <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 700 }}>Factures mensuelles</h3>
         <p className="section-note" style={{ margin: 0 }}>
-          Aucun abonnement mensuel dans cette demande. Les lignes d&apos;abonnement sont
-          créées depuis l&apos;onglet Services (type de prestation « Abonnement mensuel »).
+          Aucun abonnement mensuel dans cette demande.
         </p>
       </section>
     )

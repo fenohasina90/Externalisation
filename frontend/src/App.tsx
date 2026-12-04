@@ -137,6 +137,14 @@ function App() {
             }
           />
           <Route
+            path="/demandes/:reference/modifier"
+            element={
+              <RequirePermission permission="DEMANDE_UPDATE">
+                <NouvelleDemandePage />
+              </RequirePermission>
+            }
+          />
+          <Route
             path="/demandes/:reference"
             element={
               <RequirePermission permission="DEMANDE_VIEW">

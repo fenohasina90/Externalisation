@@ -112,7 +112,7 @@ public class DemandeController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('DEMANDE_UPDATE')")
-    @Operation(summary = "Modifier une demande", description = "Autorisé tant que la demande est EN_ATTENTE (commercial et commentaire ; les services se modifient via les lignes)")
+    @Operation(summary = "Modifier une demande", description = "Autorisé tant que la demande est EN_ATTENTE et qu'aucune proforma n'est validée : responsable client, commercial, date, commentaire et mode de facturation (avec régénération des proformas). Les services se modifient via les endpoints dédiés.")
     public ResponseEntity<DemandeResponse> update(@PathVariable Integer id,
                                                   @Valid @RequestBody UpdateDemandeRequest request) {
         return ResponseEntity.ok(demandeService.update(id, request));

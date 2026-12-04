@@ -284,7 +284,10 @@ export interface CreateDemandePayload {
 }
 
 export interface UpdateDemandePayload {
+  clientResponsableId?: number | null
   commercialId?: number | null
+  dateDemande?: string
+  modeFacturation?: ModeFacturation
   commentaire?: string | null
 }
 
