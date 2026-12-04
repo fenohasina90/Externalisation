@@ -1331,8 +1331,8 @@ function LigneCard({
       {estPrestationOuAbonnement && (
         <p className="section-note">
           {ligne.typePrestation === 'PRESTATION'
-            ? 'Prestation : paiement direct après validation de la facture, sans échéance ni plan de paiement.'
-            : 'Abonnement mensuel : paiement lié à la facture validée, sans échéance ni plan de paiement.'}
+            ? 'Prestation.'
+            : 'Abonnement mensuel.'}
         </p>
       )}
 
@@ -1889,8 +1889,8 @@ function PaiementsTab({ demande }: { demande: Demande }) {
             <tbody>
               {services.length === 0 ? (
                 <tr><td colSpan={5} className="text-muted">Aucun service à régler.</td></tr>
-              ) : services.map((s) => (
-                <tr key={s.ligneServiceId}>
+              ) : services.map((s, index) => (
+                <tr key={s.ligneServiceId ?? `unique-${index}`}>
                   <td className="cell-strong">
                     {s.libelle}
                     <div className="cell-hint">{s.statutLigne ?? '—'}</div>
@@ -2211,13 +2211,7 @@ function FacturesAbonnementSection({
       <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 700 }}>
         Factures mensuelles — Abonnement
       </h3>
-      <p className="section-note" style={{ marginBottom: 12 }}>
-        Créez la facture du mois avant chaque paiement : elle reprend le mois facturé, la date
-        d&apos;émission et la référence de la facture proforma. Vous pouvez y reprendre des
-        prestations / débours impayés du même client.
-        Un abonnement terminé n&apos;accepte plus de nouvelle facture du mois ; ses factures
-        restent consultables ici.
-      </p>
+      
 
       {/* KPI — suivi des encaissements */}
       <div className="info-grid" style={{ marginBottom: 12 }}>

@@ -58,7 +58,7 @@ class SituationFinanciereServiceTest {
     }
 
     @Test
-    void factureGlobaleUniqueEstRepartieAuProrataEtLeRetardEstPrioritaire() {
+    void factureGlobaleUniqueGardeLeMontantEntierEtListeTousLesServices() {
         LigneService l1 = ligne(1, new BigDecimal("600000"));
         LigneService l2 = ligne(2, new BigDecimal("400000"));
         when(ligneRepository.findByDemandeId(17)).thenReturn(List.of(l1, l2));
@@ -78,12 +78,14 @@ class SituationFinanciereServiceTest {
         assertEquals(0, new BigDecimal("500000").compareTo(r.montantPaye()));
         assertEquals(0, new BigDecimal("500000").compareTo(r.resteAPayer()));
         assertEquals("EN_RETARD", r.situation());
-        assertEquals(2, r.services().size());
-        assertEquals(0, new BigDecimal("600000").compareTo(r.services().get(0).montantFacture()));
-        assertEquals(0, new BigDecimal("300000").compareTo(r.services().get(0).montantPaye()));
-        assertEquals(0, new BigDecimal("400000").compareTo(r.services().get(1).montantFacture()));
-        assertEquals("EN_RETARD", r.services().get(0).situation());
-        assertEquals("EN_RETARD", r.services().get(1).situation());
+        assertEquals(1, r.services().size());
+        var unique = r.services().get(0);
+        assertNull(unique.ligneServiceId());
+        assertTrue(unique.libelle().contains("Prestation"));
+        assertEquals(0, new BigDecimal("1000000").compareTo(unique.montantFacture()));
+        assertEquals(0, new BigDecimal("500000").compareTo(unique.montantPaye()));
+        assertEquals(0, new BigDecimal("500000").compareTo(unique.resteAPayer()));
+        assertEquals("EN_RETARD", unique.situation());
     }
 
     @Test

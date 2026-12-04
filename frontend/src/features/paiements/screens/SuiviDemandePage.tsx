@@ -167,10 +167,10 @@ export function SuiviDemandePage() {
             <div className="card-pad" style={{ paddingTop: 0 }}>
               <p className="section-note" style={{ margin: 0 }}>
                 {typeAffichable === 'Abonnement mensuel'
-                  ? 'Abonnement mensuel : paiement direct sur chaque facture validée du mois, sans plan ni échéance.'
+                  ? 'Abonnement mensuel'
                   : typeAffichable === 'Prestation'
-                    ? 'Prestation : paiement direct à la validation de la facture, sans plan ni échéance.'
-                    : 'Débours : paiement direct à la validation de la facture du débours, sans plan ni échéance.'}
+                    ? 'Prestation'
+                    : 'Débours'}
               </p>
             </div>
           </section>

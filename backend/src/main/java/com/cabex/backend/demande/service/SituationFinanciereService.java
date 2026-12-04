@@ -23,6 +23,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -71,19 +72,61 @@ public class SituationFinanciereService {
                 ConfigurationKeys.JOURS_RETARD_ABONNEMENT_DEFAUT));
         LocalDate aujourd = LocalDate.now();
 
-        Map<Integer, Cumul> cumuls = new HashMap<>();
+        // En mode UNIQUE, tous les services d'une même facture forment un seul
+        // groupe : le montant reste entier et les libellés sont concaténés.
+        Map<Integer, String> groupeParLigne = new HashMap<>();
         for (LigneService ligne : lignes) {
-            cumuls.put(ligne.getId(), new Cumul());
+            groupeParLigne.put(ligne.getId(), "l:" + ligne.getId());
         }
         for (FactureValidee fv : factures) {
-            Map<Integer, BigDecimal> poids = repartir(fv, lignes, totalTarifs);
+            if (estUnique(fv) && fv.getFactureProforma().getLignes() != null) {
+                String cle = "u:" + fv.getFactureProforma().getId();
+                for (LigneService ligne : fv.getFactureProforma().getLignes()) {
+                    groupeParLigne.put(ligne.getId(), cle);
+                }
+            }
+        }
+
+        Map<String, Groupe> groupes = new LinkedHashMap<>();
+        for (LigneService ligne : lignes) {
+            String cle = groupeParLigne.get(ligne.getId());
+            Groupe g = groupes.computeIfAbsent(cle, k -> {
+                Groupe nouveau = new Groupe();
+                nouveau.ligneServiceId = "u:".equals(cle.substring(0, 2)) ? null : ligne.getId();
+                nouveau.statut = "u:".equals(cle.substring(0, 2)) ? "UNIQUE" : ligne.getStatut();
+                nouveau.actif = estEnCours(ligne.getStatut());
+                return nouveau;
+            });
+            if (g.libelle == null) {
+                g.libelle = libelle(ligne);
+            } else {
+                g.libelle = g.libelle + " · " + libelle(ligne);
+            }
+            g.actif = g.actif || estEnCours(ligne.getStatut());
+        }
+
+        for (FactureValidee fv : factures) {
+            Map<Integer, BigDecimal> poids;
+            if (estUnique(fv)) {
+                poids = new HashMap<>();
+                if (fv.getFactureProforma().getLignes() != null) {
+                    LigneService premiere = fv.getFactureProforma().getLignes().stream()
+                            .findFirst().orElse(null);
+                    if (premiere != null) {
+                        poids.put(premiere.getId(), BigDecimal.ONE);
+                    }
+                }
+            } else {
+                poids = repartir(fv, lignes, totalTarifs);
+            }
             BigDecimal payeBrut = paiementRepository.sommePayeeParFactureValidee(fv.getId());
             final BigDecimal paye = payeBrut != null ? payeBrut : BigDecimal.ZERO;
             BigDecimal montant = fv.getMontant() != null ? fv.getMontant() : BigDecimal.ZERO;
             boolean abonnement = fv.getMois() != null;
             LocalDate emission = fv.getValideLe() != null ? fv.getValideLe().toLocalDate() : null;
             poids.forEach((ligneId, part) -> {
-                Cumul c = cumuls.computeIfAbsent(ligneId, k -> new Cumul());
+                String cle = groupeParLigne.getOrDefault(ligneId, "l:" + ligneId);
+                Groupe c = groupes.computeIfAbsent(cle, k -> new Groupe());
                 c.montant = c.montant.add(montant.multiply(part));
                 c.paye = c.paye.add(paye.multiply(part));
                 if (emission != null && (c.emission == null || emission.isAfter(c.emission))) {
@@ -94,24 +137,22 @@ public class SituationFinanciereService {
         }
 
         List<ServiceFinancier> services = new ArrayList<>();
+        List<Boolean> actifs = new ArrayList<>();
         BigDecimal totalFacture = BigDecimal.ZERO;
         BigDecimal totalPaye = BigDecimal.ZERO;
         BigDecimal totalReste = BigDecimal.ZERO;
-        for (LigneService ligne : lignes) {
-            Cumul c = cumuls.getOrDefault(ligne.getId(), new Cumul());
-            BigDecimal reste = c.montant.subtract(c.paye).max(BigDecimal.ZERO);
-            String situation = classer(c, reste, aujourd, seuilPrestation, seuilAbonnement);
+        for (Groupe g : groupes.values()) {
+            BigDecimal reste = g.montant.subtract(g.paye).max(BigDecimal.ZERO);
+            String situation = classer(g, reste, aujourd, seuilPrestation, seuilAbonnement);
             services.add(new ServiceFinancier(
-                    ligne.getId(),
-                    libelle(ligne),
-                    ligne.getStatut(),
-                    c.montant, c.paye, reste, situation));
-            totalFacture = totalFacture.add(c.montant);
-            totalPaye = totalPaye.add(c.paye);
+                    g.ligneServiceId, g.libelle, g.statut, g.montant, g.paye, reste, situation));
+            actifs.add(g.actif);
+            totalFacture = totalFacture.add(g.montant);
+            totalPaye = totalPaye.add(g.paye);
             totalReste = totalReste.add(reste);
         }
 
-        String situationGenerale = situationGenerale(services, lignes);
+        String situationGenerale = situationGenerale(services, actifs);
         return new SituationFinanciereResponse(
                 totalFacture, totalPaye, totalReste, situationGenerale, services);
     }
@@ -136,13 +177,10 @@ public class SituationFinanciereService {
      * La situation de la demande est celle des services encore en cours.
      * S'il y en a plusieurs, « EN_RETARD » est prioritaire.
      */
-    private String situationGenerale(List<ServiceFinancier> services, List<LigneService> lignes) {
+    private String situationGenerale(List<ServiceFinancier> services, List<Boolean> estActif) {
         List<ServiceFinancier> actifs = new ArrayList<>();
         for (int i = 0; i < services.size(); i++) {
-            String statut = lignes.get(i).getStatut();
-            if (statut != null && (statut.equalsIgnoreCase("EN_COURS")
-                    || statut.equalsIgnoreCase("PARTIEL")
-                    || statut.equalsIgnoreCase("NON_PAYEE"))) {
+            if (Boolean.TRUE.equals(estActif.get(i))) {
                 actifs.add(services.get(i));
             }
         }
@@ -165,7 +203,18 @@ public class SituationFinanciereService {
         return "NON_PLANIFIE";
     }
 
-    /** Poids de chaque ligne dans une facture validée (prorata en mode unique). */
+    private boolean estUnique(FactureValidee fv) {
+        return fv.getFactureProforma() != null
+                && "UNIQUE".equalsIgnoreCase(fv.getFactureProforma().getModeFacturation());
+    }
+
+    private boolean estEnCours(String statut) {
+        return statut != null && (statut.equalsIgnoreCase("EN_COURS")
+                || statut.equalsIgnoreCase("PARTIEL")
+                || statut.equalsIgnoreCase("NON_PAYEE"));
+    }
+
+    /** Poids de chaque ligne dans une facture validée (hors mode unique). */
     private Map<Integer, BigDecimal> repartir(FactureValidee fv, List<LigneService> lignes,
                                               BigDecimal totalTarifs) {
         Map<Integer, BigDecimal> poids = new HashMap<>();
@@ -218,10 +267,17 @@ public class SituationFinanciereService {
         return DemandeMapper.libelleLigne(ligne);
     }
 
+    private static class Groupe extends Cumul {
+        private Integer ligneServiceId;
+        private String libelle;
+        private String statut;
+        private boolean actif;
+    }
+
     private static class Cumul {
-        private BigDecimal montant = BigDecimal.ZERO;
-        private BigDecimal paye = BigDecimal.ZERO;
-        private LocalDate emission;
-        private boolean abonnement;
+        BigDecimal montant = BigDecimal.ZERO;
+        BigDecimal paye = BigDecimal.ZERO;
+        LocalDate emission;
+        boolean abonnement;
     }
 }

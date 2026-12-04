@@ -44,7 +44,7 @@ export type SituationPaiement =
 
 /** Situation financière calculée côté backend à partir des factures validées. */
 export interface ServiceFinancier {
-  ligneServiceId: number
+  ligneServiceId: number | null
   libelle: string
   statutLigne: string | null
   montantFacture: number
