@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Can } from '@/components/shared/Can'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { MonthPicker, Spinner } from '@/components/ui'
+import { CollapsibleCard, MonthPicker, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { http } from '@/api/http'
 import { messageErreur } from '@/constants/messages'
@@ -561,10 +561,7 @@ function FacturesTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <section className="card card-pad">
-        <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700 }}>
-          Aperçu d&apos;ensemble des factures
-        </h3>
+      <CollapsibleCard titre="Aperçu d'ensemble des factures" id="apercu-factures">
         {factures.length === 0 && (
           <p className="section-note">Aucune facture générée pour cette demande.</p>
         )}
@@ -648,13 +645,10 @@ function FacturesTab({
             </div>
           </Can>
         )}
-      </section>
+      </CollapsibleCard>
 
       {/* Factures validées — externalisation (GENERALE) et débours */}
-      <section className="card card-pad">
-        <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 700 }}>
-          Factures validées
-        </h3>
+      <CollapsibleCard titre="Factures validées" id="factures-validees">
         {validees.length === 0 && (
           <p className="section-note" style={{ margin: 0 }}>
             Aucune facture validée sur cette demande pour l&apos;instant.
@@ -769,7 +763,7 @@ function FacturesTab({
             </table>
           </div>
         )}
-      </section>
+      </CollapsibleCard>
 
       {factures.map((f) => (
         <section key={f.id} className="card card-pad">

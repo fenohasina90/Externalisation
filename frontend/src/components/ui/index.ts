@@ -15,3 +15,4 @@ export {
 } from './content'
 export { TablePagination } from './TablePagination'
 export { MonthPicker } from './MonthPicker'
+export { CollapsibleCard } from './CollapsibleCard'
