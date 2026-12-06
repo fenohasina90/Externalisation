@@ -1391,8 +1391,12 @@ function LigneFormModal({
 
   if (!open) return null
 
-  const handleSaveService = async (payload: { nomService: string }) => {
-    const cree = await servicesApi.create({ nomService: payload.nomService, typeService: 'STANDARD' })
+  const handleSaveService = async (payload: { nomService: string; description?: string | null }) => {
+    const cree = await servicesApi.create({
+      nomService: payload.nomService,
+      typeService: 'STANDARD',
+      description: payload.description ?? null,
+    })
     reloadServices()
     setServiceId(cree.id)
     setServiceModalOpen(false)
@@ -1616,7 +1620,7 @@ function LigneFormModal({
         open={serviceModalOpen}
         service={null}
         onClose={() => setServiceModalOpen(false)}
-        onSave={(payload) => handleSaveService(payload as { nomService: string })}
+        onSave={(payload) => handleSaveService(payload as { nomService: string; description?: string | null })}
       />
     </div>
   )

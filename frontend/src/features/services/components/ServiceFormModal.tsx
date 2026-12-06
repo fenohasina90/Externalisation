@@ -1,4 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { RichTextEditor } from '@/components/ui'
+import { nettoyerHtmlDescription } from '@/utils/htmlDescription'
 import type { CreateServicePayload, Domaine, Service, UpdateServicePayload } from '../types'
 
 interface Props {
@@ -61,7 +63,7 @@ export function ServiceFormModal({ open, service, domaines = [], onClose, onSave
       const payload: CreateServicePayload | UpdateServicePayload = {
         nomService: form.nomService.trim(),
         typeService: form.typeService,
-        description: form.description.trim() || null,
+        description: nettoyerHtmlDescription(form.description).trim() || null,
         domaineId: form.domaineId.trim() ? Number(form.domaineId) : null,
       }
       await onSave(payload, service?.id)
@@ -155,17 +157,17 @@ export function ServiceFormModal({ open, service, domaines = [], onClose, onSave
               </span> */}
             </label>
 
-            <label className="field form-grid__full">
-              Description
-              <textarea
-                name="description"
+            <div className="field form-grid__full">
+              <span className="field-label">Description</span>
+              <RichTextEditor
+                id="service-description"
                 value={form.description}
-                onChange={handleChange}
-                placeholder="Décrivez le service"
-                rows={4}
-                style={{ height: 92 }}
+                onChange={(description) => setForm((f) => ({ ...f, description }))}
               />
-            </label>
+              <span className="form-help">
+                Sélectionnez du texte pour appliquer le gras, l&apos;italique, le souligné ou une police.
+              </span>
+            </div>
           </div>
 
           <footer className="modal-footer">

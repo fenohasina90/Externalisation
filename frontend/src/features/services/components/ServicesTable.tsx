@@ -22,7 +22,6 @@ export function ServicesTable({ items, loading = false, onView, onEdit, onArchiv
           <th>Code</th>
           <th>Domaine</th>
           {/* <th>Type</th> */}
-          <th>Description</th>
           <th>Statut</th>
           <th>Actions</th>
         </tr>
@@ -38,9 +37,6 @@ export function ServicesTable({ items, loading = false, onView, onEdit, onArchiv
             {/* <td>
               <span className="pill">{libelleTypeService(s.typeService)}</span>
             </td> */}
-            <td className="text-secondary" style={{ whiteSpace: 'normal', minWidth: 220 }}>
-              {s.description ?? '—'}
-            </td>
             <td>
               {s.actif ? (
                 <span className="pill ok">Actif</span>

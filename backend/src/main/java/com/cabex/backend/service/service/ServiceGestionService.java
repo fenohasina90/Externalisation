@@ -67,7 +67,7 @@ public class ServiceGestionService {
                 .nomService(request.nomService().trim())
                 .codeService(genererCode(domaine != null ? domaine.getCodeDomaine() : null))
                 .typeService(normaliserType(request.typeService()))
-                .description(request.description())
+                .description(ServiceDescriptionSanitizer.nettoyer(request.description()))
                 .domaine(domaine)
                 .actif(true)
                 .build();
@@ -83,7 +83,7 @@ public class ServiceGestionService {
         Service service = getEntity(id);
         service.setNomService(request.nomService().trim());
         service.setTypeService(normaliserType(request.typeService()));
-        service.setDescription(request.description());
+        service.setDescription(ServiceDescriptionSanitizer.nettoyer(request.description()));
         service.setDomaine(getDomaine(request.domaineId()));
         Service saved = serviceRepository.save(service);
         auditService.log(AuditActions.UPDATE, "SERVICE", "Service", saved.getId().longValue(), null, saved.getCodeService() + " : " + saved.getNomService());

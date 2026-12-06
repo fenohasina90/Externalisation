@@ -212,10 +212,15 @@ export function NouvelleDemandePage() {
   const [responsableModalOpen, setResponsableModalOpen] = useState(false)
   const [serviceModalLigne, setServiceModalLigne] = useState<number | null>(null)
 
-  const handleSaveService = async (payload: { nomService: string; domaineId?: number | null }) => {
+  const handleSaveService = async (payload: {
+    nomService: string
+    domaineId?: number | null
+    description?: string | null
+  }) => {
     const cree = await servicesApi.create({
       nomService: payload.nomService,
       typeService: 'STANDARD',
+      description: payload.description ?? null,
       domaineId: payload.domaineId ?? null,
     })
     reloadServices()
@@ -923,6 +928,7 @@ export function NouvelleDemandePage() {
           handleSaveService({
             nomService: payload.nomService,
             domaineId: payload.domaineId,
+            description: payload.description,
           })
         }
       />

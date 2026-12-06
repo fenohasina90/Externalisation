@@ -5,6 +5,7 @@ import com.cabex.backend.exception.BusinessException;
 import com.cabex.backend.exception.ErrorMessages;
 import com.cabex.backend.exception.ResourceNotFoundException;
 import com.cabex.backend.service.dto.CreateServiceRequest;
+import com.cabex.backend.service.dto.UpdateServiceRequest;
 import com.cabex.backend.service.entity.Service;
 import com.cabex.backend.service.repository.DomaineServiceRepository;
 import com.cabex.backend.service.repository.ServiceRepository;
@@ -200,5 +201,39 @@ class ServiceGestionServiceTest {
                 new CreateServiceRequest("Audit comptable", null, null, null));
 
         assertEquals("STANDARD", reponse.typeService());
+    }
+
+    @Test
+    void createNettoieLaDescriptionHtml() {
+        when(serviceRepository.existsByNomService("Audit comptable")).thenReturn(false);
+        when(serviceRepository.findAllCodes()).thenReturn(List.of());
+        when(serviceRepository.existsByCodeService("SRV-0001")).thenReturn(false);
+        when(serviceRepository.save(any())).thenAnswer(inv -> {
+            Service s = inv.getArgument(0);
+            s.setId(3);
+            return s;
+        });
+
+        var reponse = serviceGestionService.create(new CreateServiceRequest(
+                "Audit comptable", null,
+                "<p><strong>Gras</strong><script>alert(1)</script></p>", null));
+
+        assertTrue(reponse.description().contains("<strong>Gras</strong>"));
+        assertFalse(reponse.description().contains("script"));
+    }
+
+    @Test
+    void updateNettoieLaDescriptionHtml() {
+        Service existant = Service.builder().id(3).nomService("Audit comptable")
+                .codeService("SRV-0001").typeService("STANDARD").actif(true).build();
+        when(serviceRepository.findById(3)).thenReturn(Optional.of(existant));
+        when(serviceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var reponse = serviceGestionService.update(3, new UpdateServiceRequest(
+                "Audit comptable", null,
+                "<p><em>Italique</em><img src=x onerror=alert(1)></p>", null));
+
+        assertTrue(reponse.description().contains("<em>Italique</em>"));
+        assertFalse(reponse.description().contains("onerror"));
     }
 }
