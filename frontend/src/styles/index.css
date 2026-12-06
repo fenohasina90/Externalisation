@@ -1828,6 +1828,9 @@ body {
   color: var(--text-primary);
   font: inherit;
   font-size: 14px;
+  /* Poids normal explicite : sinon l'héritage de `.field` (600) fait que
+     `execCommand('bold')` bascule le texte en « normal » au premier clic. */
+  font-weight: 400;
   line-height: 1.5;
   white-space: pre-wrap;
   outline: none;

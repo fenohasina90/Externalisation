@@ -41,6 +41,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Décrivez le se
   }, [value])
 
   const emettre = () => {
+    memoriserSelection()
     const html = normaliserHtmlDescription(editeur.current?.innerHTML ?? '')
     dernierHtml.current = html
     onChange(html)
