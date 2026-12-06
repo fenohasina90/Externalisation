@@ -78,7 +78,7 @@ export function ServiceFormModal({ open, service, domaines = [], onClose, onSave
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-card"
-        style={{ maxWidth: 560 }}
+        style={{ maxWidth: 860 }}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={service ? 'Modifier un service' : 'Ajouter un service'}
@@ -94,7 +94,11 @@ export function ServiceFormModal({ open, service, domaines = [], onClose, onSave
           </button>
         </header>
 
-        <form onSubmit={handleSubmit} className="modal-body">
+        <form
+          onSubmit={handleSubmit}
+          className="modal-body"
+          style={{ maxHeight: 'min(85vh, 780px)' }}
+        >
           {error && <div style={{ color: 'var(--danger)', fontSize: 14 }}>{error}</div>}
 
           {service?.codeService && (

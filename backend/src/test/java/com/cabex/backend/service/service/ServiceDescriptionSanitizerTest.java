@@ -45,6 +45,20 @@ class ServiceDescriptionSanitizerTest {
     }
 
     @Test
+    void conserveLaMiseEnFormeCssDesSpanSansGarderLeReste() {
+        String html = "<span style=\"font-weight: bold; font-style: italic; "
+                + "text-decoration: underline; color: red; background: url(javascript:evil)\">Texte</span>";
+
+        String propre = ServiceDescriptionSanitizer.nettoyer(html);
+
+        assertTrue(propre.contains("font-weight: bold"), propre);
+        assertTrue(propre.contains("font-style: italic"), propre);
+        assertTrue(propre.contains("text-decoration: underline"), propre);
+        assertFalse(propre.contains("color: red"), propre);
+        assertFalse(propre.contains("javascript"), propre);
+    }
+
+    @Test
     void descriptionVideDonneNull() {
         assertNull(ServiceDescriptionSanitizer.nettoyer(null));
         assertNull(ServiceDescriptionSanitizer.nettoyer("   "));

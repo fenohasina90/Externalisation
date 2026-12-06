@@ -1816,8 +1816,8 @@ body {
 }
 
 .rte-editor {
-  min-height: 96px;
-  max-height: 260px;
+  min-height: 140px;
+  max-height: 320px;
   overflow-y: auto;
   box-sizing: border-box;
   padding: 10px 12px;

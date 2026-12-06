@@ -1,5 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { nettoyerHtmlDescription, POLICES_DESCRIPTION } from '@/utils/htmlDescription'
+import {
+  nettoyerHtmlDescription,
+  normaliserHtmlDescription,
+  POLICES_DESCRIPTION,
+} from '@/utils/htmlDescription'
 
 interface Props {
   value: string
@@ -37,7 +41,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Décrivez le se
   }, [value])
 
   const emettre = () => {
-    const html = editeur.current?.innerHTML ?? ''
+    const html = normaliserHtmlDescription(editeur.current?.innerHTML ?? '')
     dernierHtml.current = html
     onChange(html)
   }
