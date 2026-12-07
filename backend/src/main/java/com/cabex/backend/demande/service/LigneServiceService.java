@@ -544,6 +544,9 @@ public class LigneServiceService {
                 throw new BusinessException("Une demande contient au moins une ligne : retrait impossible");
             }
             String designation = ligne.getDesignationDebours();
+            // Même un débours sans montant peut être référencé par une ligne figée
+            // d'une ancienne proforma : nettoyer avant la suppression.
+            factureService.detacherAvantRetraitLigne(ligne);
             ligneRepository.delete(ligne);
             ajouterHistoriqueDemande(demande, "Débours retiré : " + designation);
             auditService.log(AuditActions.DELETE, "DEMANDE", "LigneService",

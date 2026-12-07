@@ -12,6 +12,7 @@ import com.cabex.backend.demande.repository.LigneServiceRepository;
 import com.cabex.backend.demande.repository.StatutDemandeRepository;
 import com.cabex.backend.exception.BusinessException;
 import com.cabex.backend.facture.entity.Facture;
+import com.cabex.backend.facture.entity.FactureProformaLigne;
 import com.cabex.backend.facture.repository.FactureRepository;
 import com.cabex.backend.facture.service.FactureService;
 import com.cabex.backend.notification.service.NotificationService;
@@ -162,6 +163,39 @@ class FactureChangementModeTest {
         verify(factureRepository, never()).delete(any());
         verify(factureRepository, never()).save(any());
         verifyNoInteractions(auditService);
+    }
+
+    @Test
+    void retraitLigneSupprimeLaLigneFigeeQuiLaReference() {
+        DemandeService demande = demande();
+        LigneService ligne = ligne(1, demande, "2000000");
+        Facture proforma = Facture.builder().id(11).referenceFacture("PRO-18092026-00001")
+                .demande(demande).modeFacturation("UNIQUE").statut("PROFORMA")
+                .montant(new BigDecimal("2000000")).build();
+        ligne.setFacture(proforma);
+        proforma.getLignesProforma().add(FactureProformaLigne.builder().id(99)
+                .factureProforma(proforma).ligneService(ligne)
+                .designation("Service 1").pu(new BigDecimal("2000000")).build());
+        when(factureRepository.findByDemandeId(17)).thenReturn(List.of(proforma));
+
+        service.detacherAvantRetraitLigne(ligne);
+
+        assertTrue(proforma.getLignesProforma().isEmpty());
+        verify(factureRepository).save(proforma);
+        verify(factureRepository).flush();
+        verify(factureRepository, never()).delete(any());
+    }
+
+    @Test
+    void retraitLigneFigeeSurProformaValideeRefuse() {
+        DemandeService demande = demande();
+        LigneService ligne = ligne(1, demande, "2000000");
+        Facture validee = proforma(11, demande, "PAR_SERVICE", ligne);
+        validee.setStatut("VALIDEE");
+
+        assertThrows(com.cabex.backend.exception.BusinessException.class,
+                () -> service.detacherAvantRetraitLigne(ligne));
+        verify(factureRepository, never()).flush();
     }
 
     @Test

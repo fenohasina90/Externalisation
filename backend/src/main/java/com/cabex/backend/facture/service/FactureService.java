@@ -358,17 +358,37 @@ public class FactureService {
     @Transactional
     public void detacherAvantRetraitLigne(LigneService ligne) {
         Facture facture = ligne.getFacture();
-        if (facture == null) {
-            return;
-        }
-        if (!FACTURE_PROFORMA.equals(facture.getStatut())) {
+        if (facture != null && !FACTURE_PROFORMA.equals(facture.getStatut())) {
             throw new BusinessException(
                     "La facture " + facture.getReferenceFacture() + " est déjà validée : retrait impossible");
         }
-        if (MODE_PAR_SERVICE.equals(facture.getModeFacturation())) {
+        // Les lignes figées de la proforma portent une FK vers ligne_service :
+        // elles doivent disparaître avant la suppression de la ligne.
+        nettoyerLignesProforma(ligne);
+        if (facture != null && MODE_PAR_SERVICE.equals(facture.getModeFacturation())) {
             ligne.setFacture(null);
             factureRepository.delete(facture);
         }
+    }
+
+    /** Supprime les lignes figées qui référencent la ligne de service retirée. */
+    private void nettoyerLignesProforma(LigneService ligne) {
+        Integer demandeId = ligne.getDemande() != null ? ligne.getDemande().getId() : null;
+        if (demandeId == null || ligne.getId() == null) {
+            return;
+        }
+        for (Facture facture : factureRepository.findByDemandeId(demandeId)) {
+            if (facture.getLignesProforma() == null) {
+                continue;
+            }
+            boolean retire = facture.getLignesProforma().removeIf(ligneFigee ->
+                    ligne.getId().equals(ligneFigee.getLigneService() != null
+                            ? ligneFigee.getLigneService().getId() : null));
+            if (retire) {
+                factureRepository.save(facture);
+            }
+        }
+        factureRepository.flush();
     }
 
     // ------------------------------------------------------------------
