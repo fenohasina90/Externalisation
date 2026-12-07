@@ -153,8 +153,17 @@ final class PdfFactureDetail {
         h2.setPadding(6);
         table.addCell(h2);
 
-        com.lowagie.text.pdf.PdfPCell c1 = new com.lowagie.text.pdf.PdfPCell(
-                new com.lowagie.text.Phrase(PdfFormats.valeur(designation), PdfTheme.F_VALEUR));
+        PdfStyleFacture st = new PdfStyleFacture(1f);
+        com.lowagie.text.Paragraph libelleService = new com.lowagie.text.Paragraph();
+        libelleService.add(new com.lowagie.text.Chunk(
+                PdfFormats.valeur(designation), PdfTheme.F_VALEUR));
+        com.lowagie.text.Paragraph description = PdfDescription.rendre(
+                PdfFactureProforma.descriptionService(facture.getLigneService()), st, 0.78f);
+        if (!description.isEmpty()) {
+            libelleService.add(new com.lowagie.text.Chunk("\n", st.petit));
+            libelleService.add(description);
+        }
+        com.lowagie.text.pdf.PdfPCell c1 = new com.lowagie.text.pdf.PdfPCell(libelleService);
         c1.setBorder(com.lowagie.text.Rectangle.NO_BORDER);
         c1.setPadding(7);
         table.addCell(c1);

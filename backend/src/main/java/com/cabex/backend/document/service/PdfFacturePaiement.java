@@ -179,6 +179,12 @@ final class PdfFacturePaiement {
         Phrase designation = new Phrase();
         designation.setLeading(st.td.getSize() * 1.3f);
         designation.add(new Chunk(PdfFormats.valeur(designationLigne(ligne, facture, estDebours)), st.tdGras));
+        Paragraph detail = PdfDescription.rendre(
+                PdfFactureProforma.descriptionService(ligne), st, 0.85f);
+        if (!detail.isEmpty()) {
+            designation.add(new Chunk("\n", st.petit));
+            designation.add(detail);
+        }
 
         PdfComposants.faCorps(table, st, designation, Element.ALIGN_LEFT, false);
         PdfComposants.faCorps(table, st, new Phrase(PdfFormats.formatMontant(montantLigne), st.td),

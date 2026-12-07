@@ -704,13 +704,13 @@ export function NouvelleDemandePage() {
                   </div>
 
                   <label className="field form-grid__full">
-                    Commentaire
+                    Observation
                     <textarea
                       value={commentaire}
                       onChange={(e) => setCommentaire(e.target.value)}
                       placeholder="Précisions éventuelles"
                       rows={3}
-                      style={{ height: 92, minHeight: 92 }}
+                      style={{ height: 150, minHeight: 92 }}
                     />
                   </label>
 

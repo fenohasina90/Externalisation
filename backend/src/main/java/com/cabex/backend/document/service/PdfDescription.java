@@ -48,8 +48,16 @@ final class PdfDescription {
 
     /** Retourne un paragraphe (éventuellement vide) prêt à être inséré dans une cellule. */
     static Paragraph rendre(String html, PdfStyleFacture st) {
+        return rendre(html, st, 1f);
+    }
+
+    /**
+     * Variante avec facteur de taille : permet d'afficher la description plus
+     * petit que le nom du service dans un document dense.
+     */
+    static Paragraph rendre(String html, PdfStyleFacture st, float facteurTaille) {
         Paragraph paragraphe = new Paragraph();
-        paragraphe.setLeading(st.petit.getSize() * 1.3f);
+        paragraphe.setLeading(st.petit.getSize() * facteurTaille * 1.3f);
         String propre = ServiceDescriptionSanitizer.nettoyer(html);
         if (propre == null) {
             return paragraphe;
@@ -66,7 +74,7 @@ final class PdfDescription {
                 continue;
             }
             if (!token.startsWith("<")) {
-                paragraphe.add(new Chunk(texte(token), police(courant, st)));
+                paragraphe.add(new Chunk(texte(token), police(courant, st, facteurTaille)));
                 debut = false;
                 continue;
             }
@@ -136,13 +144,13 @@ final class PdfDescription {
             courant = new Etat(gras, italique, souligne, barre, police);
 
             if (nom.equals("br")) {
-                paragraphe.add(new Chunk("\n", police(courant, st)));
+                paragraphe.add(new Chunk("\n", police(courant, st, facteurTaille)));
                 debut = false;
                 pile.pop();
                 courant = pile.peek() != null ? pile.peek() : courant;
             } else if (!debut && (nom.equals("p") || nom.equals("div")
                     || nom.equals("li") || nom.equals("ul") || nom.equals("ol"))) {
-                paragraphe.add(new Chunk("\n", police(courant, st)));
+                paragraphe.add(new Chunk("\n", police(courant, st, facteurTaille)));
             }
         }
         return paragraphe;
@@ -158,7 +166,7 @@ final class PdfDescription {
                 : attribut.group(2) != null ? attribut.group(2) : attribut.group(3);
     }
 
-    private static Font police(Etat etat, PdfStyleFacture st) {
+    private static Font police(Etat etat, PdfStyleFacture st, float facteurTaille) {
         int style = Font.NORMAL;
         if (etat.gras) style |= Font.BOLD;
         if (etat.italique) style |= Font.ITALIC;
@@ -169,6 +177,6 @@ final class PdfDescription {
             case "Courier New" -> FontFactory.COURIER;
             default -> FontFactory.HELVETICA;
         };
-        return FontFactory.getFont(base, st.petit.getSize(), style, PdfTheme.TEXTE);
+        return FontFactory.getFont(base, st.petit.getSize() * facteurTaille, style, PdfTheme.TEXTE);
     }
 }

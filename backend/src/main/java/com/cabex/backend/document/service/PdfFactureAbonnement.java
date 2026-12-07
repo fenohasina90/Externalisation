@@ -205,6 +205,7 @@ final class PdfFactureAbonnement {
                 BigDecimal montantLigne = lignePersistee.getMontant() != null
                         ? lignePersistee.getMontant() : BigDecimal.ZERO;
                 ecrireLigneTableau(table, st, designationLignePersistee,
+                        PdfFactureProforma.descriptionService(lignePersistee.getLigneService()),
                         montantLigne, montantLigne);
             }
         } else {
@@ -216,6 +217,12 @@ final class PdfFactureAbonnement {
             Phrase designationPhrase = new Phrase();
             designationPhrase.setLeading(st.td.getSize() * 1.3f);
             designationPhrase.add(new Chunk(PdfFormats.valeur(designation), st.tdGras));
+            Paragraph detail = PdfDescription.rendre(
+                    PdfFactureProforma.descriptionService(ligne), st, 0.85f);
+            if (!detail.isEmpty()) {
+                designationPhrase.add(new Chunk("\n", st.petit));
+                designationPhrase.add(detail);
+            }
             PdfComposants.faCorps(table, st, designationPhrase, Element.ALIGN_LEFT, false);
             PdfComposants.faCorps(table, st, new Phrase(PdfFormats.formatMontant(pu), st.td),
                     Element.ALIGN_RIGHT, false);
@@ -242,10 +249,16 @@ final class PdfFactureAbonnement {
 
     /** Ligne du tableau principal : désignation figée, PU = montant (une unité), pas de remise. */
     private static void ecrireLigneTableau(PdfPTable table, PdfStyleFacture st,
-                                           String designation, BigDecimal pu, BigDecimal net) {
+                                           String designation, String description,
+                                           BigDecimal pu, BigDecimal net) {
         Phrase phrase = new Phrase();
         phrase.setLeading(st.td.getSize() * 1.3f);
         phrase.add(new Chunk(PdfFormats.valeur(designation), st.tdGras));
+        Paragraph detail = PdfDescription.rendre(description, st, 0.85f);
+        if (!detail.isEmpty()) {
+            phrase.add(new Chunk("\n", st.petit));
+            phrase.add(detail);
+        }
         PdfComposants.faCorps(table, st, phrase, Element.ALIGN_LEFT, false);
         PdfComposants.faCorps(table, st, new Phrase(PdfFormats.formatMontant(pu), st.td),
                 Element.ALIGN_RIGHT, false);

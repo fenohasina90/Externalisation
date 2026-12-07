@@ -38,7 +38,9 @@ final class PdfRecapitulatif {
     }
 
     private static void ecrire(Document doc, DemandeService demande, List<DomaineService> domaines) {
-        PdfStyleFacture st = new PdfStyleFacture(1f);
+        // Polices légèrement réduites pour gagner en lisibilité et en place ;
+        // les espacements conservent l'échelle confort d'origine.
+        PdfStyleFacture st = new PdfStyleFacture(1f, 0.86f);
         PdfComposants.enteteDocument(doc, st, "FICHE", "RÉCAPITULATIVE D'EXTERNALISATION");
         bandeauReferences(doc, demande, st);
         cartesSociete(doc, demande, st);
@@ -234,10 +236,12 @@ final class PdfRecapitulatif {
             for (LigneService ligne : lignes) {
                 boolean zebra = index++ % 2 == 1;
                 Paragraph service = new Paragraph();
-                service.add(new Chunk(PdfFormats.valeur(libelleLigne(ligne)), st.tdGras));
+                // Nom du service en évidence ; description nettement plus petite.
+                service.add(new Chunk(PdfFormats.valeur(libelleLigne(ligne)),
+                        PdfTheme.font(st.tdGras.getSize() * 1.12f, Font.BOLD, PdfTheme.TEXTE)));
                 String description = ligne.getService() != null
                         ? ligne.getService().getDescription() : null;
-                Paragraph detail = PdfDescription.rendre(description, st);
+                Paragraph detail = PdfDescription.rendre(description, st, 0.82f);
                 if (!detail.isEmpty()) {
                     service.add(new Chunk("\n", st.petit));
                     service.add(detail);

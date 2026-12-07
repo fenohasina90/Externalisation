@@ -42,7 +42,12 @@ final class PdfStyleFacture {
 
     PdfStyleFacture(float echelle) {
         // Les polices rétrécissent deux fois moins vite que les espacements (lisibilité).
-        float f = 1f - (1f - echelle) / 2f;
+        this(echelle, 1f - (1f - echelle) / 2f);
+    }
+
+    /** Échelle des espacements inchangée, taille des polices multipliée par {@code facteurPolice}. */
+    PdfStyleFacture(float echelle, float facteurPolice) {
+        float f = facteurPolice;
         th = PdfTheme.font(8f * f, Font.BOLD, Color.WHITE);
         td = PdfTheme.font(9f * f, Font.NORMAL, PdfTheme.TEXTE);
         tdGras = PdfTheme.font(9f * f, Font.BOLD, PdfTheme.TEXTE);

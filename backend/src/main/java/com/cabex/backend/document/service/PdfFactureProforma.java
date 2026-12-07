@@ -159,6 +159,7 @@ final class PdfFactureProforma {
             String categorie,
             String typePrestation,
             String designation,
+            String description,
             BigDecimal pu,
             BigDecimal quantite,
             BigDecimal montantHtva,
@@ -195,6 +196,7 @@ final class PdfFactureProforma {
                                 l.getCategorie(),
                                 l.getTypePrestation(),
                                 l.getDesignation(),
+                                descriptionService(l.getLigneService()),
                                 PdfFormats.montantOuZero(puArbitre),
                                 PdfFormats.montantOuZero(l.getQuantite()),
                                 PdfFormats.montantOuZero(puArbitre),
@@ -221,12 +223,19 @@ final class PdfFactureProforma {
                         l.getCategorie(),
                         l.getTypePrestation(),
                         designationLigne(l),
+                        descriptionService(l),
                         PdfFormats.montantOuZero(tarifAffichePdf(l, facture)),
                         BigDecimal.ONE,
                         PdfFormats.montantOuZero(tarifAffichePdf(l, facture)),
                         BigDecimal.ZERO,
                         PdfFormats.montantOuZero(tarifAffichePdf(l, facture))))
                 .toList();
+    }
+
+    /** Description enrichie du service, déjà nettoyée lors de l'enregistrement. */
+    static String descriptionService(LigneService ligne) {
+        return ligne != null && ligne.getService() != null
+                ? ligne.getService().getDescription() : null;
     }
 
     private static String designationLigne(LigneService ligne) {
@@ -322,6 +331,11 @@ final class PdfFactureProforma {
         Phrase designation = new Phrase();
         designation.setLeading(st.td.getSize() * 1.3f);
         designation.add(new Chunk(PdfFormats.valeur(ligne.designation()), st.tdGras));
+        Paragraph detail = PdfDescription.rendre(ligne.description(), st, 0.85f);
+        if (!detail.isEmpty()) {
+            designation.add(new Chunk("\n", st.petit));
+            designation.add(detail);
+        }
         PdfComposants.faCorps(table, st, designation, Element.ALIGN_LEFT, zebra);
         PdfComposants.faCorps(table, st, new Phrase(PdfFormats.formatMontant(ligne.pu()), st.td),
                 Element.ALIGN_RIGHT, zebra);
