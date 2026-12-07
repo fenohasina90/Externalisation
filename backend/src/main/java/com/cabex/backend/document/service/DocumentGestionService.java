@@ -191,6 +191,7 @@ public class DocumentGestionService {
                 Long.valueOf(id), "fichier=" + nom, null);
     }
 
+    @Transactional(readOnly = true)
     public byte[] recapitulatifDemande(Integer demandeId) {
         DemandeService demande = demandeRepository.findById(demandeId)
                 .orElseThrow(() -> new ResourceNotFoundException(

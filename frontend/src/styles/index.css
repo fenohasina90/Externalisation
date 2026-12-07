@@ -2475,6 +2475,13 @@ button.form-etapes__pastille:hover {
   font-weight: 500;
 }
 
+/* Description enrichie des services dans le récapitulatif de demande. */
+.recap-form__liste dd .rte-view {
+  font-weight: 400;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
 .recap-form__note {
   margin-top: 14px;
 }

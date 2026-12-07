@@ -5,11 +5,12 @@ import {
   RecapitulatifForm,
   type SectionRecapitulatif,
 } from '@/components/shared/RecapitulatifForm'
-import { Autocomplete } from '@/components/ui'
+import { Autocomplete, RichTextView } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { formatDate, formatMontantMGA } from '@/utils/format'
 import { http } from '@/api/http'
 import { telechargerBlob } from '@/utils/telechargement'
+import { descriptionEnTexte } from '@/utils/htmlDescription'
 import type { ApiPage } from '@/types'
 import type { CreateSocietePayload, Societe } from '@/features/clients/types'
 import type { Commercial } from '@/features/commerciaux/types'
@@ -172,6 +173,10 @@ export function NouvelleDemandePage() {
   )
   const typesServices = useMemo(
     () => new Map((pageServices?.content ?? []).map((s) => [s.id, s.typeService])),
+    [pageServices],
+  )
+  const descriptionsServices = useMemo(
+    () => new Map((pageServices?.content ?? []).map((s) => [s.id, s.description])),
     [pageServices],
   )
 
@@ -497,6 +502,16 @@ export function NouvelleDemandePage() {
   const commercialLabel =
     (commerciaux?.content ?? []).find((c) => c.id === commercialId)?.nomCommercial ?? ''
 
+  const descriptionsLignes = lignes.flatMap((ligne, index) => {
+    if (ligne.categorie === 'DEBOURS' || ligne.serviceId === '') return []
+    const description = descriptionsServices.get(ligne.serviceId as number)
+    if (!description || !descriptionEnTexte(description)) return []
+    return [{
+      label: nomsServices.get(ligne.serviceId as number) ?? `Service ${index + 1}`,
+      valeur: <RichTextView html={description} />,
+    }]
+  })
+
   const recapSections: SectionRecapitulatif[] = [
     {
       titre: 'Demande',
@@ -549,6 +564,9 @@ export function NouvelleDemandePage() {
         { label: 'Débours', valeur: `${lignesDebours.length} ligne${lignesDebours.length > 1 ? 's' : ''}${lignesExte.length > 0 ? ` / ${lignesExte.length} service${lignesExte.length > 1 ? 's' : ''}` : ''}` },
       ],
     },
+    ...(descriptionsLignes.length > 0
+      ? [{ titre: 'Descriptions des services', lignes: descriptionsLignes }]
+      : []),
   ]
 
   return (
@@ -696,10 +714,12 @@ export function NouvelleDemandePage() {
 
                   <label className="field form-grid__full">
                     Commentaire
-                    <input
+                    <textarea
                       value={commentaire}
                       onChange={(e) => setCommentaire(e.target.value)}
                       placeholder="Précisions éventuelles"
+                      rows={3}
+                      style={{ height: 92, minHeight: 92 }}
                     />
                   </label>
 

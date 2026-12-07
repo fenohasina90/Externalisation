@@ -60,6 +60,21 @@ class FicheCreationPdfTest {
         assertEquals("%PDF", new String(pdf, 0, 4, StandardCharsets.US_ASCII));
     }
 
+    private String extraireTexte(byte[] pdf) {
+        try (com.lowagie.text.pdf.PdfReader lecteur = new com.lowagie.text.pdf.PdfReader(pdf)) {
+            com.lowagie.text.pdf.parser.PdfTextExtractor extracteur =
+                    new com.lowagie.text.pdf.parser.PdfTextExtractor(lecteur);
+            StringBuilder sb = new StringBuilder();
+            for (int page = 1; page <= lecteur.getNumberOfPages(); page++) {
+                sb.append(extracteur.getTextFromPage(page));
+            }
+            return sb.toString().replace('\u00A0', ' ').replace('\u202F', ' ')
+                    .replaceAll("\\s+", " ");
+        } catch (Exception e) {
+            throw new IllegalStateException("Lecture du PDF généré impossible", e);
+        }
+    }
+
     @Test
     void pdfRecapitulatifStandardGenere() {
         com.cabex.backend.client.entity.Societe societe =
@@ -80,5 +95,26 @@ class FicheCreationPdfTest {
         assertNotNull(pdf);
         assertTrue(pdf.length > 1000);
         assertEquals("%PDF", new String(pdf, 0, 4, StandardCharsets.US_ASCII));
+    }
+
+    @Test
+    void recapitulatifAfficheLaDescriptionMiseEnFormeDuService() {
+        DemandeService demande = DemandeService.builder().id(18)
+                .referenceDemande("DEM-2026-00018")
+                .dateDemande(LocalDate.of(2026, 10, 18)).build();
+        LigneService ligne = LigneService.builder().id(1).demande(demande)
+                .service(Service.builder().id(1).nomService("Audit comptable")
+                        .description("<p>Description <strong>gras</strong> et <em>italique</em>"
+                                + "<br>ligne deux</p>")
+                        .build())
+                .tarif(new BigDecimal("2000000")).build();
+        demande.setLignes(Set.of(ligne));
+
+        byte[] pdf = new PdfGenerator(configurationService).recapitulatifDemande(demande);
+        String texte = extraireTexte(pdf);
+
+        assertTrue(texte.contains("Description gras et italique"), texte);
+        assertTrue(texte.contains("ligne deux"), texte);
+        assertFalse(texte.contains("<strong>"), texte);
     }
 }
