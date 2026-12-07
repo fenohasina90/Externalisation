@@ -502,16 +502,6 @@ export function NouvelleDemandePage() {
   const commercialLabel =
     (commerciaux?.content ?? []).find((c) => c.id === commercialId)?.nomCommercial ?? ''
 
-  const descriptionsLignes = lignes.flatMap((ligne, index) => {
-    if (ligne.categorie === 'DEBOURS' || ligne.serviceId === '') return []
-    const description = descriptionsServices.get(ligne.serviceId as number)
-    if (!description || !descriptionEnTexte(description)) return []
-    return [{
-      label: nomsServices.get(ligne.serviceId as number) ?? `Service ${index + 1}`,
-      valeur: <RichTextView html={description} />,
-    }]
-  })
-
   const recapSections: SectionRecapitulatif[] = [
     {
       titre: 'Demande',
@@ -555,18 +545,19 @@ export function NouvelleDemandePage() {
             ligne.tarif !== '' && !Number.isNaN(Number(ligne.tarif))
               ? formatMontantMGA(Number(ligne.tarif))
               : ''
+          const description = descriptionsServices.get(ligne.serviceId as number)
           return {
             label: nom ?? `Service ${index + 1}`,
             valeur: tarif,
+            detail: description && descriptionEnTexte(description)
+              ? <RichTextView html={description} />
+              : undefined,
           }
         }),
         { label: 'Montant total (hors débours non validés)', valeur: formatMontantMGA(total) },
         { label: 'Débours', valeur: `${lignesDebours.length} ligne${lignesDebours.length > 1 ? 's' : ''}${lignesExte.length > 0 ? ` / ${lignesExte.length} service${lignesExte.length > 1 ? 's' : ''}` : ''}` },
       ],
     },
-    ...(descriptionsLignes.length > 0
-      ? [{ titre: 'Descriptions des services', lignes: descriptionsLignes }]
-      : []),
   ]
 
   return (
@@ -587,7 +578,7 @@ export function NouvelleDemandePage() {
         )}
       </header>
 
-      <div className="split-layout">
+      <div className="split-layout split-layout--recap-large">
         <section className="card card-pad">
           <FormEtapes
             etapes={[

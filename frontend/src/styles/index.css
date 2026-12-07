@@ -2475,6 +2475,39 @@ button.form-etapes__pastille:hover {
   font-weight: 500;
 }
 
+/* Ligne service : nom et montant alignés, description sur la ligne du dessous. */
+.recap-form__liste .rc--avec-detail {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.recap-form__liste .rc--avec-detail > dt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.recap-form__liste .rc--avec-detail > dd:not(.recap-form__detail) {
+  width: auto;
+  max-width: 55%;
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.recap-form__detail {
+  flex: 0 0 100%;
+  width: 100%;
+  margin: 0;
+  padding-top: 2px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: normal;
+}
+
 /* Description enrichie des services dans le récapitulatif de demande. */
 .recap-form__liste dd .rte-view {
   font-weight: 400;
@@ -2798,11 +2831,18 @@ button.form-etapes__pastille:hover {
   align-items: start;
 }
 
+/* Fiche demande : récapitulatif plus large, formulaire un peu plus étroit. */
+.split-layout--recap-large {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
 .recap-card {
   position: sticky;
   top: 76px;
   min-width: 0;
-  max-height: 850px;
+  /* Hauteur adaptée à l'écran : le panneau reste visible jusqu'en bas du viewport. */
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
   padding: 18px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
