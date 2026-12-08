@@ -293,6 +293,42 @@ public interface FactureValideeRepository extends JpaRepository<FactureValidee, 
                                                  @org.springframework.data.repository.query.Param("serviceId") Integer serviceId);
 
     /**
+     * Montants du rapport client sur la base de la fiche « Facturation » : somme des
+     * montants de factures validées (générales, débours et mensualités comptées une
+     * seule fois) et somme des paiements actifs rattachés à ces mêmes factures.
+     * Colonnes : id client, montant total, montant payé.
+     */
+    @org.springframework.data.jpa.repository.Query(
+            "SELECT s.id, COALESCE(SUM(COALESCE(fv.montant, 0)), 0),"
+                    + " COALESCE(SUM((SELECT COALESCE(SUM(p.montantPaye), 0)"
+                    + "   FROM com.cabex.backend.paiement.entity.Paiement p"
+                    + "   WHERE p.factureValidee = fv AND p.actif = true)), 0)"
+                    + " FROM FactureValidee fv"
+                    + " JOIN fv.demande d"
+                    + " LEFT JOIN d.societe s"
+                    + " WHERE (:dateDebut IS NULL OR d.dateDemande >= :dateDebut)"
+                    + "   AND (:dateFin IS NULL OR d.dateDemande <= :dateFin)"
+                    + "   AND (:clientId IS NULL OR s.id = :clientId)"
+                    + "   AND (:serviceId IS NULL OR EXISTS ("
+                    + "         SELECT 1 FROM com.cabex.backend.demande.entity.LigneService l"
+                    + "         WHERE l.demande = d AND l.service.id = :serviceId))"
+                    + "   AND (:commercialId IS NULL OR (d.commercial IS NOT NULL AND d.commercial.id = :commercialId))"
+                    + "   AND (:statut IS NULL OR EXISTS ("
+                    + "         SELECT 1 FROM com.cabex.backend.demande.entity.HistoriqueDemande h"
+                    + "         WHERE h.demande = d AND h.statut.statut = :statut"
+                    + "           AND h.id = (SELECT MAX(h2.id)"
+                    + "                       FROM com.cabex.backend.demande.entity.HistoriqueDemande h2"
+                    + "                       WHERE h2.demande = d)))"
+                    + " GROUP BY s.id")
+    List<Object[]> montantsParClientRapport(
+            @org.springframework.data.repository.query.Param("dateDebut") java.time.LocalDate dateDebut,
+            @org.springframework.data.repository.query.Param("dateFin") java.time.LocalDate dateFin,
+            @org.springframework.data.repository.query.Param("clientId") Integer clientId,
+            @org.springframework.data.repository.query.Param("serviceId") Integer serviceId,
+            @org.springframework.data.repository.query.Param("commercialId") Integer commercialId,
+            @org.springframework.data.repository.query.Param("statut") String statut);
+
+    /**
      * Montant facturé par service.
      * Colonnes : id, nom service, nombre de demandes actives, montant total.
      * Attribution par ligne EXTERNALISATION d'un proforma validé (tarifs validés) :

@@ -104,20 +104,23 @@ public class RapportService {
             Integer cle = d.getSociete() != null ? d.getSociete().getId() : null;
             parClient.computeIfAbsent(cle, k -> new ArrayList<>()).add(d);
         }
-        Map<Integer, BigDecimal> montantParClient = new LinkedHashMap<>();
-        for (Object[] o : factureValideeRepository
-                .sommeMontantFacturesParClient(f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId())) {
-            montantParClient.put(o[0] != null ? (Integer) o[0] : null, toBigDecimal(o[3]));
+        // Base unique, identique à la fiche « Facturation » du client : montants des
+        // factures validées et paiements rattachés à ces mêmes factures.
+        Map<Integer, BigDecimal[]> montantsParClient = new LinkedHashMap<>();
+        for (Object[] o : factureValideeRepository.montantsParClientRapport(
+                f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId(),
+                f.commercialId(), f.statut())) {
+            Integer cle = o[0] != null ? (Integer) o[0] : null;
+            montantsParClient.put(cle, new BigDecimal[]{
+                    toBigDecimal(o[1]), toBigDecimal(o[2])});
         }
         return parClient.entrySet().stream().map(e -> {
             Integer clientId = e.getKey();
             List<DemandeService> list = e.getValue();
-            BigDecimal total = montantParClient.getOrDefault(clientId, BigDecimal.ZERO);
-            BigDecimal paye = clientId == null
-                    ? list.stream()
-                            .map(d -> toBigDecimal(paiementRepository.sommePayeeParDemande(d.getId())))
-                            .reduce(BigDecimal.ZERO, BigDecimal::add)
-                    : fin(f, clientId);
+            BigDecimal[] montants = montantsParClient.getOrDefault(clientId,
+                    new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            BigDecimal total = montants[0];
+            BigDecimal paye = montants[1];
             String nom = clientId == null
                     ? "Création d'entreprise (sans société)"
                     : list.get(0).getSociete().getNomSociete();
@@ -343,10 +346,6 @@ public class RapportService {
 
         private BigDecimal fin(RapportFilter f) {
         return paiementRepository.sommePayeeFacturesPayables(f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId());
-    }
-
-    private BigDecimal fin(RapportFilter f, Integer clientId) {
-        return paiementRepository.sommePayeeFacturesPayables(f.dateDebut(), f.dateFin(), clientId, f.serviceId());
     }
 
     private DemandeResponse toDemandeResponse(DemandeService d) {
