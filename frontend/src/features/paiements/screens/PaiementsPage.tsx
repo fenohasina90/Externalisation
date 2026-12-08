@@ -198,18 +198,20 @@ export function PaiementsPage() {
             </select>
           </label>
           <label className="field filter-field">
-            Période (début)
+            Date de paiement (du)
             <input
               type="date"
               value={filtres.dateDebut}
+              max={filtres.dateFin || undefined}
               onChange={(e) => setFiltre('dateDebut', e.target.value)}
             />
           </label>
           <label className="field filter-field">
-            Période (fin)
+            Date de paiement (au)
             <input
               type="date"
               value={filtres.dateFin}
+              min={filtres.dateDebut || undefined}
               onChange={(e) => setFiltre('dateFin', e.target.value)}
             />
           </label>

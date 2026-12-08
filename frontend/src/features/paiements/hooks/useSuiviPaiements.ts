@@ -39,8 +39,8 @@ export function useSuiviPaiements(size = 8) {
         {
           societeId: filtres.societeId ?? undefined,
           statut: filtres.statut === 'tous' ? undefined : filtres.statut,
-          dateDebut: filtres.dateDebut || undefined,
-          dateFin: filtres.dateFin || undefined,
+          datePaiementDebut: filtres.dateDebut || undefined,
+          datePaiementFin: filtres.dateFin || undefined,
         },
       ),
     [

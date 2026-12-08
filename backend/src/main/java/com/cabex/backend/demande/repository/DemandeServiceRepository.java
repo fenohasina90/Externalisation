@@ -88,6 +88,12 @@ public interface DemandeServiceRepository extends JpaRepository<DemandeService, 
           AND (:commercialId IS NULL OR c.id = :commercialId)
           AND (:dateDebut IS NULL OR d.dateDemande >= :dateDebut)
           AND (:dateFin IS NULL OR d.dateDemande <= :dateFin)
+          /* Suivi des paiements : au moins un paiement actif dans la période. */
+          AND ((:datePaiementDebut IS NULL AND :datePaiementFin IS NULL) OR EXISTS (
+                SELECT 1 FROM Paiement p
+                WHERE p.demande = d AND p.actif = true
+                  AND (:datePaiementDebut IS NULL OR p.datePaiement >= :datePaiementDebut)
+                  AND (:datePaiementFin IS NULL OR p.datePaiement <= :datePaiementFin)))
           AND (:actif IS NULL OR d.actif = :actif)
           AND (:statut IS NULL OR EXISTS (
                 SELECT 1 FROM HistoriqueDemande h
@@ -214,6 +220,8 @@ public interface DemandeServiceRepository extends JpaRepository<DemandeService, 
                                     @Param("statut") String statut,
                                     @Param("dateDebut") LocalDate dateDebut,
                                     @Param("dateFin") LocalDate dateFin,
+                                    @Param("datePaiementDebut") LocalDate datePaiementDebut,
+                                    @Param("datePaiementFin") LocalDate datePaiementFin,
                                     @Param("actif") Boolean actif,
                                     @Param("situation") String situation,
                                     @Param("categorie") String categorie,
@@ -222,6 +230,21 @@ public interface DemandeServiceRepository extends JpaRepository<DemandeService, 
                                     @Param("deadlinePrestationDebours") java.time.LocalDateTime deadlinePrestationDebours,
                                     @Param("deadlineAbonnement") java.time.LocalDateTime deadlineAbonnement,
                                     Pageable pageable);
+
+    /** Ancienne signature, conservée pour les appelants qui ne filtrent pas sur les paiements. */
+    default Page<DemandeService> rechercher(String recherche, Integer societeId, Integer serviceId,
+                                            Integer commercialId, String statut,
+                                            LocalDate dateDebut, LocalDate dateFin,
+                                            Boolean actif, String situation, String categorie,
+                                            String typePrestation, LocalDate aujourdhui,
+                                            java.time.LocalDateTime deadlinePrestationDebours,
+                                            java.time.LocalDateTime deadlineAbonnement,
+                                            Pageable pageable) {
+        return rechercher(recherche, societeId, serviceId, commercialId, statut,
+                dateDebut, dateFin, null, null,
+                actif, situation, categorie, typePrestation,
+                aujourdhui, deadlinePrestationDebours, deadlineAbonnement, pageable);
+    }
 
     /**
      * Repli « sans facture » : nombre de lignes par demande et estimation du

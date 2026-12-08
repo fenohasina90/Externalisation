@@ -112,10 +112,22 @@ public class DemandeGestionService {
         this.configurationService = configurationService;
     }
 
+    public Page<DemandeResponse> getAll(String recherche, Integer societeId, Integer serviceId,
+                                        Integer commercialId, String statut,
+                                        LocalDate dateDebut, LocalDate dateFin,
+                                        Boolean actif, String situation,
+                                        String categorie, String typePrestation,
+                                        Pageable pageable) {
+        return getAll(recherche, societeId, serviceId, commercialId, statut,
+                dateDebut, dateFin, null, null,
+                actif, situation, categorie, typePrestation, pageable);
+    }
+
     @Transactional(readOnly = true)
     public Page<DemandeResponse> getAll(String recherche, Integer societeId, Integer serviceId,
                                         Integer commercialId, String statut,
                                         LocalDate dateDebut, LocalDate dateFin,
+                                        LocalDate datePaiementDebut, LocalDate datePaiementFin,
                                         Boolean actif, String situation,
                                         String categorie, String typePrestation,
                                         Pageable pageable) {
@@ -136,8 +148,9 @@ public class DemandeGestionService {
                 aujourdhui.minusDays(aboJours).atTime(java.time.LocalTime.MAX);
 
         Page<DemandeService> page = demandeRepository.rechercher(recherche, societeId, serviceId,
-                commercialId, statut, dateDebut, dateFin, actif, situation,
-                categorie, typePrestation,
+                commercialId, statut, dateDebut, dateFin,
+                datePaiementDebut, datePaiementFin,
+                actif, situation, categorie, typePrestation,
                 aujourdhui, deadlinePrestationDebours, deadlineAbonnement, tri);
 
         List<DemandeService> demandes = page.getContent();

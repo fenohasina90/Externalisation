@@ -31,6 +31,9 @@ export interface DemandeFiltres {
   commercialId?: number
   dateDebut?: string
   dateFin?: string
+  /** Suivi des paiements : demandes ayant un paiement actif dans la période. */
+  datePaiementDebut?: string
+  datePaiementFin?: string
   /** EXTERNALISATION ou DEBOURS (au moins une ligne de la demande). */
   categorie?: string
   /** PRESTATION ou ABONNEMENT_MENSUEL. */

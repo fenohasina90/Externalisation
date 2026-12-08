@@ -51,7 +51,7 @@ public class DemandeController {
     @GetMapping
     @PreAuthorize("hasAuthority('DEMANDE_VIEW')")
     @Operation(summary = "Lister / rechercher / filtrer les demandes",
-            description = "Pagination, recherche par référence, filtres société/service/commercial/statut, dates de demande (dateDebut/dateFin sur date_demande), actif, situation, catégorie et type de prestation")
+            description = "Pagination, recherche par référence, filtres société/service/commercial/statut, dates de demande (dateDebut/dateFin sur date_demande), dates de paiement (datePaiementDebut/datePaiementFin sur paiement.date_paiement, au moins un paiement actif dans la période), actif, situation, catégorie et type de prestation")
     public ResponseEntity<Page<DemandeResponse>> getAll(
             @RequestParam(required = false) String recherche,
             @RequestParam(required = false) Integer societeId,
@@ -60,14 +60,17 @@ public class DemandeController {
             @RequestParam(required = false) String statut,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateDebut,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate datePaiementDebut,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate datePaiementFin,
             @RequestParam(required = false) Boolean actif,
             @RequestParam(required = false) String situation,
             @RequestParam(required = false) String categorie,
             @RequestParam(required = false) String typePrestation,
             Pageable pageable) {
         return ResponseEntity.ok(demandeService.getAll(recherche, societeId, serviceId,
-                commercialId, statut, dateDebut, dateFin, actif, situation,
-                normaliser(categorie), normaliser(typePrestation), pageable));
+                commercialId, statut, dateDebut, dateFin,
+                datePaiementDebut, datePaiementFin,
+                actif, situation, normaliser(categorie), normaliser(typePrestation), pageable));
     }
 
     @GetMapping("/{id}")
