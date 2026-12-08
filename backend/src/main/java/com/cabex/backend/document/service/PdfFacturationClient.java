@@ -245,11 +245,11 @@ final class PdfFacturationClient {
     private static PdfPTable signatures() {
         PdfStyleFacture signaturesStyle = new PdfStyleFacture(PdfStyleFacture.ECHELLES[0]);
         PdfPTable signatures = PdfComposants.signaturesStyle(signaturesStyle, signaturesStyle.hSignature,
-                new String[]{"Client"},
-                new String[]{"Responsable Traitement", "Dossier client"},
-                new String[]{"Responsable Audit", "Contrôleur de gestion"},
+                new String[]{"Accusé du Client"},
+                new String[]{"Paiement reçu ce jour"},
+                new String[]{"Mode de paiement"},
                 new String[]{"Observation"},
-                new String[]{"Mode paiement"});
+                new String[]{"Responsable Traitement", "Dossier client"});
         signatures.setSpacingBefore(40);
         // Évite que le bloc de signatures soit coupé entre deux pages
         signatures.setKeepTogether(true);

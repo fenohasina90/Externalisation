@@ -27,7 +27,7 @@ export function ChangePasswordPage() {
     setError(null)
 
     if (newPassword.length < 6) {
-      setError('Le nouveau mot de passe doit contenir au moins 6 caractères.')
+      setError('Le nouveau mot de passe doit contenir au moins 8 caractères.')
       return
     }
     if (newPassword !== confirmation) {
@@ -76,11 +76,11 @@ export function ChangePasswordPage() {
         <PasswordField
           id="new-password"
           label="Nouveau mot de passe"
-          hint="6 caractères minimum"
+          hint="8 caractères minimum"
           autoComplete="new-password"
           value={newPassword}
           onChange={(event) => setNewPassword(event.target.value)}
-          minLength={6}
+          minLength={8}
           required
         />
         <PasswordField

@@ -697,9 +697,9 @@ function FacturesTab({
                                 <div className="fw-600">
                                   {l.nomService && l.nomService !== l.designation ? l.nomService : l.designation}
                                 </div>
-                                {l.nomService && l.nomService !== l.designation && (
+                                {/* {l.nomService && l.nomService !== l.designation && (
                                   <span className="text-secondary" style={{ fontSize: 11 }}>{l.designation}</span>
-                                )}
+                                )} */}
                               </div>
                             ))}
                           </div>

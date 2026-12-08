@@ -7,7 +7,7 @@ import type { ApplicationConfiguration } from '../types'
 interface SectionDef {
   /** Identifiant d'ancre pour la navigation latérale. */
   id: string
-  icone: string
+  // icone: string
   titre: string
   sousTitre: string
   cles: string[]
@@ -16,17 +16,17 @@ interface SectionDef {
 const SECTIONS: SectionDef[] = [
   {
     id: 'application',
-    icone: '🌐',
+    // icone: '',
     titre: 'Application',
-    sousTitre: 'Identité de l’application affichée sur les documents et dans l’onglet du navigateur.',
-    cles: ['NOM_APPLICATION', 'DEVISE', 'URL_APPLICATION'],
+    sousTitre: 'Identité de l’application.',
+    cles: ['NOM_APPLICATION', 'DEVISE'],
   },
   {
     id: 'alertes',
-    icone: '🔔',
+    // icone: '🔔',
     titre: 'Alertes paiements',
     sousTitre:
-      'Échéances proches, retards de paiement et rappel de création de la facture mensuelle. Toutes les valeurs sont exprimées en jours.',
+      'Retards de paiement et rappel de création de la facture mensuelle. Toutes les valeurs sont exprimées en jours.',
     cles: [
           'JOURS_RETARD_PRESTATION_DEBOURS',
       'JOURS_RETARD_ABONNEMENT',
@@ -37,28 +37,28 @@ const SECTIONS: SectionDef[] = [
   },
   {
     id: 'sauvegarde',
-    icone: '💾',
+    // icone: '💾',
     titre: 'Sauvegarde automatique',
-    sousTitre: 'Heure quotidienne d’exécution de la sauvegarde automatique de la base (heure du serveur).',
+    sousTitre: 'Heure quotidienne d’exécution de la sauvegarde automatique de la base.',
     cles: ['HEURE_SAUVEGARDE_AUTOMATIQUE'],
   },
   {
     id: 'pagination',
-    icone: '📄',
+    // icone: '📄',
     titre: 'Pagination',
     sousTitre: 'Nombre de lignes affichées par page dans les tableaux.',
     cles: ['PAGINATION_TAILLE_DEFAUT', 'PAGINATION_FACTURATION'],
   },
   {
     id: 'technique',
-    icone: '⚙️',
+    // icone: '⚙️',
     titre: 'Fichiers, session et affichage',
     sousTitre: 'Limites techniques de l’application.',
     cles: ['TAILLE_MAX_FICHIER', 'DUREE_SESSION_MINUTES'],
   },
   {
     id: 'securite',
-    icone: '🔒',
+    // icone: '🔒',
     titre: 'Sécurité',
     sousTitre: 'Durée de validité des demandes et des mots de passe temporaires (en minutes).',
     cles: ['DUREE_VALIDITE_DEMANDE_RESET', 'DUREE_VALIDITE_MDP_TEMPORAIRE'],
@@ -67,29 +67,29 @@ const SECTIONS: SectionDef[] = [
 
 /** Libellés lisibles par clé (sans les texte bruts) et unités de mesure. */
 const LIBELLES: Record<string, { label: string; unite?: string; aide?: string }> = {
-  NOM_APPLICATION: { label: 'Nom de l’application', aide: 'Titre affiché sur les documents PDF (factures, reçu…).' },
+  NOM_APPLICATION: { label: 'Nom de l’application', aide: 'Titre affiché.' },
   DEVISE: { label: 'Devise', aide: 'Code ISO affiché sur les factures et dans l’interface (ex. MGA, EUR, USD).' },
-  URL_APPLICATION: { label: 'URL du frontend', aide: 'Base utilisée pour construire les liens envoyés par courriel.' },
+  // URL_APPLICATION: { label: 'URL du frontend', aide: 'Base utilisée pour construire les liens envoyés par courriel.' },
 
   JOURS_RETARD_PRESTATION_DEBOURS: {
     label: 'Retard prestation / débours',
     unite: 'jours',
-    aide: 'Facture validée (prestation, débours) non soldée après X jours → notification « Retard de paiement ».',
+    aide: 'Facture non soldée après X jours → notification « Retard de paiement ».',
   },
   JOURS_RETARD_ABONNEMENT: {
     label: 'Retard abonnement mensuel',
     unite: 'jours',
-    aide: 'Facture mensuelle non soldée après X jours depuis la date d’émission → notification « Retard de paiement ».',
+    aide: 'Facture non soldée après X jours depuis la date d’émission → notification « Retard de paiement ».',
   },
   JOUR_CREATION_FACTURE_MENSUELLE: {
     label: 'Jour de création mensuelle',
     unite: 'jours',
-    aide: 'Rappel uniquement (ex. 15) — la facture du mois peut être créée à n’importe quelle date.',
+    aide: 'Jour de création facture mensuelle des abonnements.',
   },
   JOURS_RAPPEL_AVANT_CREATION_MENSUELLE: {
     label: 'Rappel avant création mensuelle',
     unite: 'jours',
-    aide: 'Le jour J − X, un rappel est envoyé (ex. si X = 5 et le jour cible est le 15, rappel le 10). Le jour J lui-même, un rappel est toujours émis.',
+    aide: 'Rappel du jour de création des factures mensuelle des abonnements.',
   },
   TAUX_TVA: { label: 'Taux TVA', unite: '%', aide: 'Taux appliqué par défaut sur les documents si aucun taux n’est indiqué.' },
 
@@ -165,7 +165,7 @@ export function ConfigurationPage() {
     if (autres.length > 0) {
       bloc.push({
         id: 'autres',
-        icone: '🗂️',
+        // icone: '🗂️',
         titre: 'Autres paramètres',
         sousTitre: 'Paramètres supplémentaires présents en base (non classés).',
         cles: [],
@@ -226,7 +226,7 @@ export function ConfigurationPage() {
           <h1>Configuration</h1>
           <p>
             Les paramètres directement utilisés par l&apos;application. Chaque paramètre est
-            enregistré individuellement&nbsp;; seules les valeurs modifiées sont envoyées au serveur.
+            enregistré individuellement&nbsp;.
           </p>
         </div>
         <div className="actions">
@@ -256,7 +256,7 @@ export function ConfigurationPage() {
           {sections.map((section) => (
             <section id={section.id} key={section.id} className="card config-card">
               <header className="config-card__head">
-                <span className="config-card__icone" aria-hidden="true">{section.icone}</span>
+                {/* <span className="config-card__icone" aria-hidden="true">{section.icone}</span> */}
                 <div className="config-card__titre">
                   <h2>{section.titre}</h2>
                   <p className="section-note">{section.sousTitre}</p>
@@ -306,7 +306,7 @@ export function ConfigurationPage() {
                 })}
               </div>
 
-              {section.id === 'alertes' && (
+              {/* {section.id === 'alertes' && (
                 <div className="config-apercu">
                   <span className="config-apercu__icone" aria-hidden="true">💡</span>
                   <p>
@@ -322,7 +322,7 @@ export function ConfigurationPage() {
                     {' '}Ces valeurs ne sont que des rappels ; la création de la facture reste possible à n’importe quelle date.
                   </p>
                 </div>
-              )}
+              )} */}
             </section>
           ))}
         </div>

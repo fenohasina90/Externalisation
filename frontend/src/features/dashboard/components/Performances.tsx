@@ -75,24 +75,6 @@ export function PerformancesPanel({ donnees, vue }: PerformancesPanelProps) {
           ))}
         </div>
       )}
-
-      {vue !== 'ECONOMAT' && parMois.length > 0 && (
-        <div className="perf-mois">
-          <h4>Demandes terminées par mois</h4>
-          <div className="perf-mois__barres" role="img" aria-label="Demandes terminées par mois">
-            {parMois.map((m) => (
-              <div key={m.mois} className="perf-mois__colonne">
-                <span className="perf-mois__valeur">{m.nombre}</span>
-                <span
-                  className="perf-mois__barre"
-                  style={{ height: `${Math.max(6, Math.round((m.nombre / maxMois) * 80))}px` }}
-                />
-                <small>{libelleMois(m.mois)}</small>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

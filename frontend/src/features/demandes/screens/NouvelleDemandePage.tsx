@@ -781,7 +781,7 @@ export function NouvelleDemandePage() {
                                 maxLength={255}
                               />
                             </label>
-                            <label className="field form-grid__full">
+                            {/* <label className="field form-grid__full">
                               Montant du débours (MGA) — facultatif
                               <input
                                 type="number"
@@ -794,7 +794,7 @@ export function NouvelleDemandePage() {
                               <span className="form-help">
                                 Facultatif — s&apos;il est renseigné, le débours est directement validé (aucun « Valider le montant » à faire ensuite).
                               </span>
-                            </label>
+                            </label> */}
                           </>
                         ) : (
                         <>

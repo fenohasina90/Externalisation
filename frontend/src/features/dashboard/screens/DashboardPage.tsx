@@ -410,10 +410,11 @@ export function DashboardPage() {
                 <DonutStatuts donnees={data.statuts} />
               </section>
             )}
-            {vue !== 'ACCUEIL' && (
+            
+            {vue !== 'ECONOMAT' && (
               <section className="card card-pad">
-                <h3>Montant des services</h3>
-                <MontantServices donnees={data.servicesRevenu} />
+                <h3>Services les plus demandés</h3>
+                <TopServices donnees={data.servicesTop} />
               </section>
             )}
             {vue !== 'ACCUEIL' && (
@@ -444,10 +445,10 @@ export function DashboardPage() {
                 <PaiementsRetard retards={data.paiementsEnRetard} />
               </section>
             )}
-            {vue !== 'ECONOMAT' && (
+            {vue !== 'ACCUEIL' && (
               <section className="card card-pad">
-                <h3>Services les plus demandés</h3>
-                <TopServices donnees={data.servicesTop} />
+                <h3>Montant des services</h3>
+                <MontantServices donnees={data.servicesRevenu} />
               </section>
             )}
           </div>

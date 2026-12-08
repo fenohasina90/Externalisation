@@ -60,7 +60,7 @@ export function DomainesPage() {
       <header className="page-header page-header-sticky">
         <div>
           <h1>Domaines de société</h1>
-          <p>Organisez les sociétés clientes par domaine d&apos;activité.</p>
+          <p>Organisez les services proposés par domaine d&apos;activité.</p>
         </div>
         <div className="actions">
           <Can permission="DOMAINE_CREATE">

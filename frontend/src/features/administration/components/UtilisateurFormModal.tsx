@@ -95,7 +95,7 @@ export function UtilisateurFormModal({ open, utilisateur, roles, onClose, onSave
       return
     }
     if (!utilisateur && form.password.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères')
+      setError('Le mot de passe doit contenir au moins 8 caractères')
       return
     }
     if (!form.roleId) {
@@ -213,9 +213,9 @@ export function UtilisateurFormModal({ open, utilisateur, roles, onClose, onSave
                   name="password"
                   value={form.password}
                   onChange={handleChange}
-                  placeholder="6 caractères minimum"
+                  placeholder="8 caractères minimum"
                   required
-                  minLength={6}
+                  minLength={8}
                 />
               </label>
             )}
