@@ -383,7 +383,7 @@ export function DashboardPage() {
               <h3>Indicateurs de performance</h3>
               {filtresActifs > 0 && <span className="pill wt">Périmètre filtré</span>}
             </div>
-            <PerformancesPanel donnees={data.performances} vue={vue} />
+            <PerformancesPanel donnees={data.performances} />
           </section>
 
           <div className="dash-grid">

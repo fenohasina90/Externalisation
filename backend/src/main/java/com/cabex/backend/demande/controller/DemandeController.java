@@ -51,7 +51,7 @@ public class DemandeController {
     @GetMapping
     @PreAuthorize("hasAuthority('DEMANDE_VIEW')")
     @Operation(summary = "Lister / rechercher / filtrer les demandes",
-            description = "Pagination, recherche par référence, filtres société/service/commercial/statut/dates/actif/situation/catégorie/type de prestation")
+            description = "Pagination, recherche par référence, filtres société/service/commercial/statut, dates de demande (dateDebut/dateFin sur date_demande), actif, situation, catégorie et type de prestation")
     public ResponseEntity<Page<DemandeResponse>> getAll(
             @RequestParam(required = false) String recherche,
             @RequestParam(required = false) Integer societeId,

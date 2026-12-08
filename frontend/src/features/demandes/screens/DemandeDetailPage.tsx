@@ -2021,6 +2021,17 @@ function FacturesAbonnementSection({
   const [telechargement, setTelechargement] = useState<number | null>(null)
   const [apercu, setApercu] = useState<FactureApercu | null>(null)
   const [lignesOuvertes, setLignesOuvertes] = useState<Set<number>>(new Set())
+  /** Services dont le bloc de factures mensuelles est replié (ouvert par défaut). */
+  const [servicesRepliees, setServicesRepliees] = useState<Set<number>>(new Set())
+
+  function toggleServiceReplie(ligneId: number): void {
+    setServicesRepliees((prev) => {
+      const next = new Set(prev)
+      if (next.has(ligneId)) next.delete(ligneId)
+      else next.add(ligneId)
+      return next
+    })
+  }
 
   function toggleLignesOuvertes(id: number): void {
     setLignesOuvertes((prev) => {
@@ -2195,6 +2206,7 @@ function FacturesAbonnementSection({
         const restant = enfants.filter((f) => f.resteAPayer > 0)
         const actif = ligne.statut === 'EN_COURS' || ligne.statut === 'PARTIEL'
         const etat = abonnementMessageLigne(ligne)
+        const replie = servicesRepliees.has(ligne.id)
         return (
           <div key={ligne.id}
             style={{ borderTop: '1px solid var(--border, #e5e7eb)', padding: '12px 0' }}>
@@ -2218,27 +2230,48 @@ function FacturesAbonnementSection({
                     : `${enfants.length} facture(s) du mois · ${restant.length} à régler`}
                 </div>
               </div>
-              {actif && (
-                <Can permission="FACTURE_ABONNEMENT_CREATE">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {enfants.length > 0 && (
                   <button
                     type="button"
-                    className="btn-primary"
-                    disabled={creationEnCours === ligne.id}
-                    onClick={() => {
-                      setErreurDialog(null)
-                      setDateEmission(new Date().toISOString().slice(0, 10))
-                      setMoisActuel(new Date().toISOString().slice(0, 7))
-                      setSelectionInclusions(new Set())
-                      reloadInclusions()
-                      setCible(ligne)
-                    }}
+                    className={`btn-expand${replie ? '' : ' btn-expand--ouvert'}`}
+                    onClick={() => toggleServiceReplie(ligne.id)}
+                    aria-expanded={!replie}
+                    aria-controls={`mensuelles-service-${ligne.id}`}
+                    aria-label={`${replie ? 'Déplier' : 'Replier'} les factures mensuelles de ${ligne.nomService ?? 'cet abonnement'}`}
+                    title={`${replie ? 'Déplier' : 'Replier'} les factures du mois`}
                   >
-                    Créer la facture du mois
+                    <svg className="btn-expand__icone" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.8"
+                        strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <span className="btn-expand__libelle">{replie ? 'Déplier' : 'Replier'}</span>
+                    <span className="btn-expand__count">{enfants.length}</span>
                   </button>
-                </Can>
-              )}
+                )}
+                {actif && (
+                  <Can permission="FACTURE_ABONNEMENT_CREATE">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={creationEnCours === ligne.id}
+                      onClick={() => {
+                        setErreurDialog(null)
+                        setDateEmission(new Date().toISOString().slice(0, 10))
+                        setMoisActuel(new Date().toISOString().slice(0, 7))
+                        setSelectionInclusions(new Set())
+                        reloadInclusions()
+                        setCible(ligne)
+                      }}
+                    >
+                      Créer la facture du mois
+                    </button>
+                  </Can>
+                )}
+              </div>
             </div>
             {enfants.length > 0 && (
+              <div id={`mensuelles-service-${ligne.id}`} hidden={replie}>
               <div className="table-scroll-container no-global-scroll" style={{ marginTop: 8 }}>
                 <div className="table-wrap">
                   <table className="table">
@@ -2416,6 +2449,7 @@ function FacturesAbonnementSection({
                     </tbody>
                   </table>
                 </div>
+              </div>
               </div>
             )}
           </div>

@@ -80,6 +80,29 @@ class DemandeRechercheTest {
     }
 
     @Test
+    void filtreParDateDeDemandeMemeSansDatesDeService() {
+        DemandeService dansLaPeriode = demandeRepository.save(DemandeService.builder()
+                .referenceDemande("DEM-2026-10001")
+                .dateDemande(LocalDate.of(2026, 10, 10)).actif(true).build());
+        DemandeService horsPeriode = demandeRepository.save(DemandeService.builder()
+                .referenceDemande("DEM-2026-10002")
+                .dateDemande(LocalDate.of(2026, 11, 5)).actif(true).build());
+        // Ligne sans dates de service : elle ne doit pas exclure la demande du filtre.
+        ligneRepository.save(LigneService.builder().demande(dansLaPeriode)
+                .tarif(new BigDecimal("1000")).build());
+
+        var page = demandeRepository.rechercher(
+                null, null, null, null, null,
+                LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31),
+                null, null, null, null,
+                AUJOURDHUI, DEADLINE_PD, DEADLINE_ABO, Pageable.unpaged());
+
+        assertEquals(1, page.getTotalElements());
+        assertEquals("DEM-2026-10001", page.getContent().get(0).getReferenceDemande());
+        assertNotEquals(horsPeriode.getId(), page.getContent().get(0).getId());
+    }
+
+    @Test
     void rechercheParReferenceDemande() {
         demandeAvecSociete();
 

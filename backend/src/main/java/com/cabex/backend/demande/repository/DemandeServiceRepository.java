@@ -86,12 +86,8 @@ public interface DemandeServiceRepository extends JpaRepository<DemandeService, 
                 SELECT 1 FROM LigneService l
                 WHERE l.demande = d AND l.service.id = :serviceId))
           AND (:commercialId IS NULL OR c.id = :commercialId)
-          AND (:dateDebut IS NULL OR EXISTS (
-                SELECT 1 FROM LigneService l
-                WHERE l.demande = d AND l.debutService >= :dateDebut))
-          AND (:dateFin IS NULL OR EXISTS (
-                SELECT 1 FROM LigneService l
-                WHERE l.demande = d AND l.finService <= :dateFin))
+          AND (:dateDebut IS NULL OR d.dateDemande >= :dateDebut)
+          AND (:dateFin IS NULL OR d.dateDemande <= :dateFin)
           AND (:actif IS NULL OR d.actif = :actif)
           AND (:statut IS NULL OR EXISTS (
                 SELECT 1 FROM HistoriqueDemande h

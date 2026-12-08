@@ -88,9 +88,9 @@ class FacturationClientExportTest {
             assertTrue(texte.contains("BOA MADAGASCAR"));
             assertTrue(texte.contains("Responsable Traitement"));
             assertTrue(texte.contains("Dossier client"));
-            assertTrue(texte.contains("Contrôleur de gestion"));
+            assertTrue(texte.contains("Accusé du Client"));
             assertTrue(texte.contains("Observation"));
-            assertTrue(texte.contains("Mode paiement"));
+            assertTrue(texte.contains("Mode de paiement"));
             assertFalse(texte.contains("Manager"));
         } catch (Exception e) {
             throw new IllegalStateException("Lecture du PDF généré impossible", e);
