@@ -77,4 +77,38 @@ class RapportClientMontantsTest {
         verify(paiementRepository, never()).sommePayeeFacturesPayables(
                 any(), any(), any(), any());
     }
+
+    @Test
+    void rapportServiceInclutLeMontantDesDebours() {
+        com.cabex.backend.service.entity.Service serviceCatalogue =
+                com.cabex.backend.service.entity.Service.builder().id(1)
+                        .nomService("Audit comptable").build();
+        com.cabex.backend.demande.entity.LigneService ligne =
+                com.cabex.backend.demande.entity.LigneService.builder().id(1)
+                        .service(serviceCatalogue).categorie("EXTERNALISATION").build();
+        DemandeService demande = DemandeService.builder().id(17)
+                .referenceDemande("DEM-2026-00017")
+                .lignes(java.util.Set.of(ligne))
+                .build();
+        ligne.setDemande(demande);
+        when(demandeRepository.rechercher(any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(demande)));
+        when(factureValideeRepository.sommeServiceFacturesValidees(
+                null, null, null, null))
+                .thenReturn(List.<Object[]>of(
+                        new Object[]{1, "Audit comptable", 1L, new BigDecimal("100000")},
+                        new Object[]{0, "Débours", 1L, new BigDecimal("25000")}));
+
+        List<com.cabex.backend.rapport.dto.RapportServiceLigne> lignes =
+                service.services(new RapportFilter(null, null, null, null, null, null));
+
+        assertEquals(2, lignes.size());
+        com.cabex.backend.rapport.dto.RapportServiceLigne debours = lignes.stream()
+                .filter(l -> l.serviceId() == 0).findFirst().orElseThrow();
+        assertEquals("Débours", debours.nomService());
+        assertEquals(0, new BigDecimal("25000").compareTo(debours.revenu()));
+        verify(factureValideeRepository, never()).sommeMontantFacturesParService(
+                any(), any(), any(), any());
+    }
 }
