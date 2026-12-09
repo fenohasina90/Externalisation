@@ -556,9 +556,9 @@ public class FactureService {
         generale = factureValideeRepository.save(generale);
         String note = "Facture mensuelle de " + moisLabel + " créée : "
                 + generale.getReferenceFactureValidee()
-                + " — facture " + generale.getReferenceFactureValidee()
-                + ", mois " + moisLabel + ", proforma " + proforma.getReferenceFacture()
-                + ", demande " + demande.getReferenceDemande()
+                // + " — facture " + generale.getReferenceFactureValidee()
+                // + ", mois " + moisLabel + ", proforma " + proforma.getReferenceFacture()
+                // + ", demande " + demande.getReferenceDemande()
                 + (inclusionsNote.isEmpty() ? "" : " + " + inclusionsNote.size() + " élément(s) inclus : "
                         + String.join(" ; ", inclusionsNote))
                 + (commentaire != null && !commentaire.isBlank() ? " — " + commentaire.trim() : "");
@@ -645,10 +645,11 @@ public class FactureService {
         child = factureValideeRepository.save(child);
         String note = "Facture du mois " + moisLabel + " "
                 + child.getReferenceFactureValidee()
-                + " — mois " + moisLabel + " — facture " + child.getReferenceFactureValidee()
-                + " — facture générale " + generale.getReferenceFactureValidee()
-                + ", proforma " + proforma.getReferenceFacture()
-                + ", demande " + demande.getReferenceDemande()
+                // + " — mois " + moisLabel 
+                // + " — facture " + child.getReferenceFactureValidee()
+                // + " — facture générale " + generale.getReferenceFactureValidee()
+                // + ", proforma " + proforma.getReferenceFacture()
+                // + ", demande " + demande.getReferenceDemande()
                 + (inclusionsNote.isEmpty() ? "" : " + " + inclusionsNote.size() + " élément(s) inclus : "
                         + String.join(" ; ", inclusionsNote))
                 + (commentaire != null && !commentaire.isBlank() ? " — " + commentaire.trim() : "");

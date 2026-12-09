@@ -392,7 +392,7 @@ export function DemandeDetailPage() {
       )}
 
       {onglet === 'historique' && (
-        <section className="card">
+        <section className="card historique-card">
           <div className="table-scroll-container no-global-scroll">
             <div className="table-wrap">
               <table className="table">

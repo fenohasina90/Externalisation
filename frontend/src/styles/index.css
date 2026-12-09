@@ -1661,6 +1661,11 @@ body {
   font-weight: 700;
 }
 
+/* Cartes de service repliables du formulaire de demande. */
+.carte-ligne-service {
+  background: var(--c-bg);
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -3855,6 +3860,11 @@ section.card > h3 {
   max-height: min(60vh, 560px);
 }
 
+/* Historique de la fiche demande : un peu plus de hauteur visible. */
+.historique-card .table-scroll-container .table-wrap {
+  max-height: min(72vh, 700px);
+}
+
 .table-scroll-container .table thead th {
   position: sticky;
   top: 0;
@@ -3911,6 +3921,10 @@ body.page-responsables {
   .table-scroll-container .table-wrap {
     max-height: min(58vh, 520px);
   }
+
+  .historique-card .table-scroll-container .table-wrap {
+    max-height: min(68vh, 620px);
+  }
 }
 
 @media (max-width: 1024px) {
@@ -3927,6 +3941,10 @@ body.page-responsables {
   }
 
   .table-scroll-container .table-wrap {
+    max-height: none;
+  }
+
+  .historique-card .table-scroll-container .table-wrap {
     max-height: none;
   }
 }

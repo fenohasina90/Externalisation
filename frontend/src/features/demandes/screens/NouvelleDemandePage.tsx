@@ -5,7 +5,7 @@ import {
   RecapitulatifForm,
   type SectionRecapitulatif,
 } from '@/components/shared/RecapitulatifForm'
-import { Autocomplete, RichTextView } from '@/components/ui'
+import { Autocomplete, CollapsibleCard, RichTextView } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { formatDate, formatMontantMGA } from '@/utils/format'
 import { http } from '@/api/http'
@@ -741,20 +741,22 @@ export function NouvelleDemandePage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {lignes.map((l, i) => (
-                    <div key={i} className="card card-pad" style={{ background: 'var(--c-bg)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong>{l.categorie === 'DEBOURS' ? `Débours ${i + 1}` : `Service ${i + 1}`}</strong>
-                        {lignes.length > 1 && (
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            onClick={() => setLignes((liste) => liste.filter((_, j) => j !== i))}
-                          >
-                            Retirer
-                          </button>
-                        )}
-                      </div>
-                      <div className="form-grid form-grid--2" style={{ marginTop: 8 }}>
+                    <CollapsibleCard
+                      key={i}
+                      titre={l.categorie === 'DEBOURS' ? `Débours ${i + 1}` : `Service ${i + 1}`}
+                      id={`ligne-service-${i}`}
+                      className="carte-ligne-service"
+                      actions={lignes.length > 1 ? (
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          onClick={() => setLignes((liste) => liste.filter((_, j) => j !== i))}
+                        >
+                          Retirer
+                        </button>
+                      ) : undefined}
+                    >
+                      <div className="form-grid form-grid--2">
                         <label className="field form-grid__full">
                           Catégorie <span className="required">*</span>
                           <select
@@ -880,7 +882,7 @@ export function NouvelleDemandePage() {
                         </>
                         )}
                       </div>
-                    </div>
+                    </CollapsibleCard>
                   ))}
                   <button
                     type="button"
