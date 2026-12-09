@@ -570,6 +570,19 @@ public class DemandeGestionService {
         }
     }
 
+    /**
+     * Ajoute un événement dans l'historique de la demande sans changer son statut :
+     * la dernière entrée reprend le statut courant, seul le commentaire diffère.
+     */
+    @Transactional
+    public void ajouterEvenementHistorique(Integer demandeId, String commentaire) {
+        DemandeService demande = getEntity(demandeId);
+        String statut = statutActuel(demandeId);
+        enviereHistorique(demande,
+                statut != null ? statut : STATUT_EN_ATTENTE,
+                commentaire);
+    }
+
     private void enviereHistorique(DemandeService demande, String statut, String commentaire) {
         StatutDemande statutEntite = statutRepository.findByStatut(statut)
                 .orElseThrow(() -> new BusinessException(ErrorMessages.STATUT_INVALIDE));

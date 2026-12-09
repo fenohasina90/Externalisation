@@ -959,11 +959,14 @@ function ServicesTab({
   const [retrait, setRetrait] = useState<LigneService | null>(null)
   const [traitement, setTraitement] = useState(false)
 
-  const handleValiderDebours = async (montant: number) => {
+  const handleValiderDebours = async (montant: number, dateValidation: string) => {
     if (!validationDebours) return
     setTraitement(true)
     try {
-      await lignesApi.validerMontantDebours(demande.id, validationDebours.id, { montantDebours: montant })
+      await lignesApi.validerMontantDebours(demande.id, validationDebours.id, {
+        montantDebours: montant,
+        dateValidation,
+      })
       setValidationDebours(null)
       onMessage('Montant du débours validé.')
       onChange()
@@ -1154,7 +1157,7 @@ function ServicesTab({
       <ValiderMontantDeboursModal
         ligne={validationDebours}
         onClose={() => setValidationDebours(null)}
-        onConfirm={(montant) => void handleValiderDebours(montant)}
+        onConfirm={(montant, dateValidation) => void handleValiderDebours(montant, dateValidation)}
         onErreur={onErreur}
       />
 
@@ -1634,10 +1637,11 @@ function ValiderMontantDeboursModal({
 }: {
   ligne: LigneService | null
   onClose: () => void
-  onConfirm: (montant: number) => void
+  onConfirm: (montant: number, dateValidation: string) => void
   onErreur: (message: string | null) => void
 }) {
   const [montant, setMontant] = useState('')
+  const [dateValidation, setDateValidation] = useState(() => dateDuJour())
   const [erreur, setErreur] = useState<string | null>(null)
 
   const cle = ligne ? `valider-${ligne.id}` : 'ferme'
@@ -1646,6 +1650,7 @@ function ValiderMontantDeboursModal({
     setCleVue(cle)
     if (ligne) {
       setMontant('')
+      setDateValidation(dateDuJour())
       setErreur(null)
     }
   }
@@ -1658,8 +1663,12 @@ function ValiderMontantDeboursModal({
       setErreur('Le montant doit être supérieur à 0')
       return
     }
+    if (!dateValidation) {
+      setErreur('La date de validation est obligatoire')
+      return
+    }
     if (erreur) setErreur(null)
-    onConfirm(valeur)
+    onConfirm(valeur, dateValidation)
     // onErreur used by parent for API failures
     void onErreur
   }
@@ -1677,6 +1686,16 @@ function ValiderMontantDeboursModal({
           <label className="field">
             Montant du débours (MGA) <span className="required">*</span>
             <input type="number" min={0} value={montant} onChange={(e) => setMontant(e.target.value)} placeholder="Ex. 500000" />
+          </label>
+          <label className="field">
+            Date de validation <span className="required">*</span>
+            <input
+              type="date"
+              value={dateValidation}
+              onChange={(e) => setDateValidation(e.target.value)}
+              required
+            />
+            <span className="form-help">Par défaut la date du jour ; modifiable pour une validation rétroactive.</span>
           </label>
           <footer className="modal-footer">
             <button type="button" className="btn-ghost" onClick={onClose}>Annuler</button>

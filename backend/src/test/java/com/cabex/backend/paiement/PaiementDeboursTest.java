@@ -134,6 +134,8 @@ class PaiementDeboursTest {
 
         assertNotNull(reponse);
         verify(ligneServiceService).actualiserStatutApresPaiement(any());
+        verify(demandeGestionService).ajouterEvenementHistorique(eq(17),
+                argThat(c -> c.contains("Paiement") && c.contains("200000") && c.contains("enregistré")));
     }
 
     @Test

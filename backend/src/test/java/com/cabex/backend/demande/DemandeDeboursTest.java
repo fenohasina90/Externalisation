@@ -209,6 +209,21 @@ class DemandeDeboursTest {
     }
 
     @Test
+    void validerMontantDeboursUtiliseLaDateSaisie() {
+        ligneDebours(5, "EN_ATTENTE", null);
+        lenient().when(ligneRepoLigne.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(paiementRepo2.sommePayeeParFactureValidee(1)).thenReturn(BigDecimal.ZERO);
+
+        ligneService.validerMontantDebours(5, new ValiderMontantDeboursRequest(
+                new BigDecimal("500000"), LocalDate.of(2025, 12, 31)));
+
+        verify(factureService2).creerFactureValideePourDebours(
+                any(), eq(new BigDecimal("500000")), eq(LocalDate.of(2025, 12, 31)));
+        verify(historiqueDemandeRepo2).save(argThat(h ->
+                h.getCommentaire() != null && h.getCommentaire().contains("2025-12-31")));
+    }
+
+    @Test
     void validerMontantDeboursOkNonPayee() {
         ligneDebours(5, "EN_ATTENTE", null);
         lenient().when(ligneRepoLigne.save(any())).thenAnswer(inv -> inv.getArgument(0));

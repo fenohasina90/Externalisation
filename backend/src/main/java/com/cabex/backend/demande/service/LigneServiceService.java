@@ -268,17 +268,20 @@ public class LigneServiceService {
         ligneRepository.save(ligne);
         // Un paiement est toujours lié à une facture validée : la validation
         // d'un débours crée sa facture validée (sans proforma).
-        factureService.creerFactureValideePourDebours(ligne, montant);
+        java.time.LocalDate dateValidation = request != null ? request.dateValidation() : null;
+        factureService.creerFactureValideePourDebours(ligne, montant, dateValidation);
         // Demande sans ligne EXTERNALISATION : aucune proforma à valider.
         // La validation du montant passe la demande EN_COURS.
         passerDemandeEnCoursSiDeboursUnique(ligne.getDemande());
 
+        String precisionDate = dateValidation != null ? " — validée le " + dateValidation : "";
         ajouterHistoriqueLigne(ligne, LIGNE_EN_COURS,
-                "Montant du débours validé (ligne mise EN_COURS) : " + montant.toPlainString(),
+                "Montant du débours validé (ligne mise EN_COURS) : " + montant.toPlainString()
+                        + precisionDate,
                 "MANUEL");
         ajouterHistoriqueDemande(ligne.getDemande(),
                 "Montant du débours validé (ligne " + ligne.getId() + ") : "
-                        + montant.toPlainString());
+                        + montant.toPlainString() + precisionDate);
 
         auditService.log(AuditActions.STATUS_CHANGE, "DEMANDE", "LigneService",
                 Long.valueOf(ligne.getId()), LIGNE_EN_ATTENTE, LIGNE_EN_COURS);

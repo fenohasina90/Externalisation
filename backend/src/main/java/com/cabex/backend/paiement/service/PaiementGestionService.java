@@ -260,6 +260,13 @@ public class PaiementGestionService {
             paiement = paiementRepository.save(paiement);
         }
 
+        // Tracer l'encaissement dans l'historique de la demande, avec le statut
+        // courant (inchangé) : la clôture éventuelle ci-dessous ajoutera son propre
+        // événement TERMINEE après celui-ci.
+        demandeGestionService.ajouterEvenementHistorique(demande.getId(),
+                "Paiement " + paiement.getReferencePaiement() + " de "
+                        + paiement.getMontantPaye() + " Ar enregistré");
+
         // Mettre à jour le statut des lignes liées (la facture peut couvrir
         // plusieurs lignes d'une même société).
         for (LigneService ligneLiee : lignePourFacturesValidees(factureValidee, demande)) {

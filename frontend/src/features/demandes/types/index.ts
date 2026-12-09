@@ -122,6 +122,7 @@ export interface CreateLignePayload {
 
 export interface ValiderMontantDeboursPayload {
   montantDebours: number
+  dateValidation?: string | null
 }
 
 export interface UpdateLignePayload {

@@ -890,8 +890,17 @@ public class FactureService {
      */
     @Transactional
     public FactureValidee creerFactureValideePourDebours(LigneService ligne, BigDecimal montant) {
+        return creerFactureValideePourDebours(ligne, montant, null);
+    }
+
+    /** Variante avec date de validation saisie (défaut : date du jour si {@code null}). */
+    @Transactional
+    public FactureValidee creerFactureValideePourDebours(LigneService ligne, BigDecimal montant,
+                                                         java.time.LocalDate dateValidation) {
         Utilisateur validateur = currentUtilisateur();
-        LocalDateTime valideLe = LocalDateTime.now();
+        LocalDateTime valideLe = dateValidation != null
+                ? dateValidation.atStartOfDay()
+                : LocalDateTime.now();
         com.cabex.backend.facture.entity.FactureValidee generale = null;
         if (ligne.getDemande() != null) {
             boolean modeUnique = factureRepository
