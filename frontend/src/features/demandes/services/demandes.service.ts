@@ -13,6 +13,7 @@ import type {
   HistoriqueLigne,
   LigneService,
   ModeFacturation,
+  SituationFinanciere,
   Statut,
   UpdateDemandePayload,
   UpdateLignePayload,
@@ -30,6 +31,9 @@ export interface DemandeFiltres {
   commercialId?: number
   dateDebut?: string
   dateFin?: string
+  /** Suivi des paiements : demandes ayant un paiement actif dans la période. */
+  datePaiementDebut?: string
+  datePaiementFin?: string
   /** EXTERNALISATION ou DEBOURS (au moins une ligne de la demande). */
   categorie?: string
   /** PRESTATION ou ABONNEMENT_MENSUEL. */
@@ -53,6 +57,12 @@ export const demandesApi = {
     const { data } = await http.get<Demande>(
       `/demandes/reference/${encodeURIComponent(reference)}`,
     )
+    return data
+  },
+
+  /** Situation financière par service, calculée à partir des factures validées. */
+  async situationFinanciere(id: number): Promise<SituationFinanciere> {
+    const { data } = await http.get<SituationFinanciere>(`/demandes/${id}/situation-financiere`)
     return data
   },
 
@@ -170,11 +180,13 @@ export const facturesApi = {
     commentaire?: string | null,
     montant?: number | null,
     lignes?: ValiderFactureLignePayload[],
+    dateValidation?: string | null,
   ): Promise<Facture> {
     const { data } = await http.put<Facture>(`/factures/${id}/valider`, {
       commentaire: commentaire ?? null,
       montant: montant ?? null,
       lignes: lignes ?? null,
+      dateValidation: dateValidation ?? null,
     })
     return data
   },

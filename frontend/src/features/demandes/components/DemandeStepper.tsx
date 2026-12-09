@@ -37,11 +37,7 @@ export function DemandeStepper({ statut }: { statut: string }) {
           </span>
         ))}
       </div>
-      <p className="section-note" style={{ marginTop: 10 }}>
-        En attente → En cours : automatique (validation de la facture) · En cours → Terminée :
-        automatique (toutes lignes terminées ou montant facturé payé) ou manuelle · Annulation
-        possible uniquement à la création.
-      </p>
+      
     </div>
   )
 }

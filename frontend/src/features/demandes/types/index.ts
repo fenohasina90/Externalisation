@@ -42,6 +42,25 @@ export type SituationPaiement =
   | 'EN_ATTENTE'
   | 'NON_PLANIFIE'
 
+/** Situation financière calculée côté backend à partir des factures validées. */
+export interface ServiceFinancier {
+  ligneServiceId: number | null
+  libelle: string
+  statutLigne: string | null
+  montantFacture: number
+  montantPaye: number
+  resteAPayer: number
+  situation: SituationPaiement | string
+}
+
+export interface SituationFinanciere {
+  montantFacture: number
+  montantPaye: number
+  resteAPayer: number
+  situation: SituationPaiement | string
+  services: ServiceFinancier[]
+}
+
 export type StatutLigneService =
   | 'VALIDE'
   | 'EN_ATTENTE'
@@ -103,6 +122,7 @@ export interface CreateLignePayload {
 
 export interface ValiderMontantDeboursPayload {
   montantDebours: number
+  dateValidation?: string | null
 }
 
 export interface UpdateLignePayload {
@@ -265,7 +285,10 @@ export interface CreateDemandePayload {
 }
 
 export interface UpdateDemandePayload {
+  clientResponsableId?: number | null
   commercialId?: number | null
+  dateDemande?: string
+  modeFacturation?: ModeFacturation
   commentaire?: string | null
 }
 

@@ -270,6 +270,18 @@ export function ClientDetailPage() {
                 <b>{client.adresse || '—'}</b>
               </div>
               <div className="info-item">
+                <span>NIF</span>
+                <b>{client.nif || '—'}</b>
+              </div>
+              <div className="info-item">
+                <span>STAT</span>
+                <b>{client.stat || '—'}</b>
+              </div>
+              <div className="info-item">
+                <span>RCS</span>
+                <b>{client.rcs || '—'}</b>
+              </div>
+              <div className="info-item">
                 <span>Date de création</span>
                 <b>{formatDate(client.dateCreation)}</b>
               </div>
@@ -365,8 +377,8 @@ export function ClientDetailPage() {
                   <tr>
                     <th>Référence</th>
                     <th>Service</th>
-                    <th>Date de début</th>
-                    <th>Date de fin</th>
+                    <th>Date demande</th>
+                    {/* <th>Date de fin</th> */}
                     <th>Statut</th>
                     <th>Situation du paiement</th>
                     <th>Actions</th>
@@ -381,8 +393,8 @@ export function ClientDetailPage() {
                       <tr key={d.id}>
                         <td className="fw-700">{d.referenceDemande}</td>
                         <td>{d.serviceNom ?? '—'}</td>
-                        <td className="text-secondary">{formatDate(d.debutService)}</td>
-                        <td className="text-secondary">{formatDate(d.finService)}</td>
+                        {/* {/* <td className="text-secondary">{formatDate(d.debutService)}</td> */}
+                        <td className="text-secondary">{formatDate(d.dateDemande)}</td>
                       <td>
                         <span className={statutPill(d.statutActuel ?? '')}>
                           ● {d.statutActuel?.replace(/_/g, ' ') ?? '—'}

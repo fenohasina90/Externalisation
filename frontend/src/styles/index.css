@@ -1661,6 +1661,11 @@ body {
   font-weight: 700;
 }
 
+/* Cartes de service repliables du formulaire de demande. */
+.carte-ligne-service {
+  background: var(--c-bg);
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1761,6 +1766,108 @@ body {
   border-color: var(--g);
   background: #fff;
   box-shadow: 0 0 0 3px rgba(45, 154, 92, 0.12);
+}
+
+/* Éditeur de description enrichie des services (gras, italique, police, ...). */
+.rte {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rte-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid #d5ddd7;
+  border-radius: 10px 10px 0 0;
+  background: var(--bg-soft);
+}
+
+.rte-outil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rte-outil:hover,
+.rte-outil:focus-visible {
+  border-color: var(--g);
+  color: var(--g);
+  outline: none;
+}
+
+.rte-police {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #d5ddd7;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.rte-editor {
+  min-height: 140px;
+  max-height: 320px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #d5ddd7;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--bg-soft);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  /* Poids normal explicite : sinon l'héritage de `.field` (600) fait que
+     `execCommand('bold')` bascule le texte en « normal » au premier clic. */
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  outline: none;
+}
+
+.rte-editor:focus {
+  border-color: var(--g);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(45, 154, 92, 0.12);
+}
+
+.rte-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #8fa093;
+}
+
+.rte-view {
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rte-view p,
+.rte-view div {
+  margin: 0 0 6px;
+}
+
+.rte-view ul,
+.rte-view ol {
+  margin: 4px 0 8px;
+  padding-left: 22px;
 }
 
 .table-wrap {
@@ -2373,6 +2480,46 @@ button.form-etapes__pastille:hover {
   font-weight: 500;
 }
 
+/* Ligne service : nom et montant alignés, description sur la ligne du dessous. */
+.recap-form__liste .rc--avec-detail {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.recap-form__liste .rc--avec-detail > dt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.recap-form__liste .rc--avec-detail > dd:not(.recap-form__detail) {
+  width: auto;
+  max-width: 55%;
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.recap-form__detail {
+  flex: 0 0 100%;
+  width: 100%;
+  margin: 0;
+  padding-top: 2px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: normal;
+}
+
+/* Description enrichie des services dans le récapitulatif de demande. */
+.recap-form__liste dd .rte-view {
+  font-weight: 400;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
 .recap-form__note {
   margin-top: 14px;
 }
@@ -2689,11 +2836,18 @@ button.form-etapes__pastille:hover {
   align-items: start;
 }
 
+/* Fiche demande : récapitulatif plus large, formulaire un peu plus étroit. */
+.split-layout--recap-large {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
 .recap-card {
   position: sticky;
   top: 76px;
   min-width: 0;
-  max-height: 850px;
+  /* Hauteur adaptée à l'écran : le panneau reste visible jusqu'en bas du viewport. */
+  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - 96px);
   padding: 18px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3706,6 +3860,11 @@ section.card > h3 {
   max-height: min(60vh, 560px);
 }
 
+/* Historique de la fiche demande : un peu plus de hauteur visible. */
+.historique-card .table-scroll-container .table-wrap {
+  max-height: min(72vh, 700px);
+}
+
 .table-scroll-container .table thead th {
   position: sticky;
   top: 0;
@@ -3762,6 +3921,10 @@ body.page-responsables {
   .table-scroll-container .table-wrap {
     max-height: min(58vh, 520px);
   }
+
+  .historique-card .table-scroll-container .table-wrap {
+    max-height: min(68vh, 620px);
+  }
 }
 
 @media (max-width: 1024px) {
@@ -3778,6 +3941,10 @@ body.page-responsables {
   }
 
   .table-scroll-container .table-wrap {
+    max-height: none;
+  }
+
+  .historique-card .table-scroll-container .table-wrap {
     max-height: none;
   }
 }
@@ -4192,6 +4359,12 @@ body.page-responsables {
   margin-top: 2px;
   font-size: 11.5px;
   color: var(--text-muted);
+}
+
+.facture-sousligne-forte {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #1f2937);
 }
 
 /* Onglet Facturation : cellule observation compacte (ellipse pour les commentaires longs) */

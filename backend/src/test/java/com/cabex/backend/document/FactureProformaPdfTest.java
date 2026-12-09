@@ -119,4 +119,40 @@ class FactureProformaPdfTest {
         assertTrue(!texte.contains("Avance reçue0 Ar"),
                 "régression : avance reçue à 0 alors que la facture est soldée");
     }
+
+    @Test
+    void descriptionDuServicePresenteDansProformaEtFactureValidee() {
+        when(configurationService.lireValeur("TAUX_TVA", "0")).thenReturn("20");
+        Societe societe = Societe.builder().id(1).nomSociete("Atlas Conseil")
+                .adresse("Lot II").contact("-").email("contact@atlas.mg").build();
+        DemandeService demande = DemandeService.builder().id(17)
+                .referenceDemande("DEM-2026-00017").societe(societe).build();
+        LigneService ligne = LigneService.builder().id(1).demande(demande)
+                .service(Service.builder().id(1).nomService("Audit comptable")
+                        .description("<p>Description <strong>gras</strong> et <em>italique</em>"
+                                + "<br>ligne deux</p>")
+                        .build())
+                .tarif(new BigDecimal("1000000")).build();
+        Facture proforma = Facture.builder().id(1).referenceFacture("PRO-18092026-00001")
+                .demande(demande).modeFacturation("UNIQUE")
+                .montant(new BigDecimal("1000000")).statut("VALIDEE")
+                .lignes(Set.of(ligne)).build();
+        FactureValidee fv = FactureValidee.builder().id(3)
+                .referenceFactureValidee("00001EXT/TNR/2026")
+                .factureProforma(proforma).demande(demande)
+                .montant(new BigDecimal("1000000")).build();
+
+        String proformaTexte = extraireTexte(
+                        new PdfGenerator(configurationService).factureProforma(proforma))
+                .replace('\u00A0', ' ').replaceAll("\\s+", " ");
+        String valideeTexte = extraireTexte(
+                        new PdfGenerator(configurationService, paiementRepository)
+                                .factureValideeDocument(fv))
+                .replace('\u00A0', ' ').replaceAll("\\s+", " ");
+
+        assertTrue(proformaTexte.contains("Description gras et italique"), proformaTexte);
+        assertTrue(proformaTexte.contains("ligne deux"), proformaTexte);
+        assertTrue(valideeTexte.contains("Description gras et italique"), valideeTexte);
+        assertFalse(proformaTexte.contains("<strong>"), proformaTexte);
+    }
 }

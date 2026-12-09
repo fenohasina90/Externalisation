@@ -220,6 +220,9 @@ public class SocieteService {
                 .email(request.email())
                 .fb(request.fb())
                 .adresse(request.adresse())
+                .nif(request.nif())
+                .stat(request.stat())
+                .rcs(request.rcs())
                 .dateCreation(request.dateCreation())
                 .nombrePersonnel(request.nombrePersonnel())
                 .chiffreAffaireMensuel(request.chiffreAffaireMensuel())
@@ -239,6 +242,9 @@ public class SocieteService {
         societe.setEmail(request.email());
         societe.setFb(request.fb());
         societe.setAdresse(request.adresse());
+        societe.setNif(request.nif());
+        societe.setStat(request.stat());
+        societe.setRcs(request.rcs());
         societe.setDateCreation(request.dateCreation());
         societe.setNombrePersonnel(request.nombrePersonnel());
         societe.setChiffreAffaireMensuel(request.chiffreAffaireMensuel());

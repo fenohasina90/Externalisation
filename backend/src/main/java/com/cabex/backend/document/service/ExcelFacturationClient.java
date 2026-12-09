@@ -8,10 +8,8 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
-import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.PrintSetup;
 import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -22,32 +20,34 @@ import org.apache.poi.xssf.usermodel.XSSFRichTextString;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.function.Consumer;
 
 /**
  * Export Excel de l'onglet « Facturation » de la fiche client.
  *
- * <p>Design moderne : logo CABEX, bande de titre CABEX (filets verts),
- * tableau en vert CABEX avec alternance par niveau hiérarchique,
- * bloc signatures en bas de page.</p>
+ * <p>Design : logo CABEX, bande de titre (filets verts), bandeau de synthèse
+ * (période, totaux, nombre de factures), tableau en vert CABEX où chaque facture
+ * est mise en évidence (fond teinté + filet) et ses règlements sont rendus en
+ * dessous, plus discrets. Bloc signatures en bas de page.</p>
+ *
+ * <p>Tous les styles et polices sont créés une seule fois par classeur
+ * (voir {@link Styles}) au lieu d'être recréés cellule par cellule.</p>
  */
 final class ExcelFacturationClient {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final DateTimeFormatter MOIS_LABEL_FMT =
-            DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRANCE);
     private static final String FORMAT_NOMBRE = "#,##0\" Ar\"";
+    /** Comme FORMAT_NOMBRE, mais un montant nul s'affiche « – » (tableau plus aéré). */
+    private static final String FORMAT_TIRET = "#,##0\" Ar\";-#,##0\" Ar\";\"–\"";
 
     private static final XSSFColor COULEUR_VERT_FONCE = rgb(0x1F, 0x62, 0x0E);
     private static final XSSFColor COULEUR_VERT_MARQUE = rgb(0x57, 0xCB, 0x00);
@@ -59,6 +59,20 @@ final class ExcelFacturationClient {
     private static final XSSFColor COULEUR_VERT_OK = rgb(0x1F, 0x6B, 0x3F);
     private static final XSSFColor COULEUR_BLANC = rgb(0xFF, 0xFF, 0xFF);
     private static final XSSFColor COULEUR_TEXTE_INDEX = rgb(0x14, 0x28, 0x1D);
+
+    // Nouvelles teintes
+    private static final XSSFColor FOND_FACTURE = rgb(0xF4, 0xF9, 0xEF);
+    private static final XSSFColor FOND_CARTE = rgb(0xF1, 0xF6, 0xEC);
+    private static final XSSFColor FOND_OK = rgb(0xE3, 0xF2, 0xE8);
+    private static final XSSFColor FOND_PARTIEL = rgb(0xFF, 0xF1, 0xD6);
+    private static final XSSFColor FOND_IMPAYE = rgb(0xFB, 0xE4, 0xE2);
+    private static final XSSFColor BORDURE_FORTE = rgb(0x9D, 0xB8, 0x8A);
+    private static final XSSFColor GRIS_REGLEMENT = rgb(0x4A, 0x4A, 0x4A);
+    private static final XSSFColor ROUGE_CLAIR = rgb(0xFF, 0xB4, 0xB4);
+
+    /** Largeurs approximatives (en caractères) pour estimer la hauteur des lignes à retour automatique. */
+    private static final int LARGEUR_DESIGNATION = 46;
+    private static final int LARGEUR_OBSERVATION = 34;
 
     private ExcelFacturationClient() {
     }
@@ -74,6 +88,8 @@ final class ExcelFacturationClient {
                     ? societe.getNomSociete() : "—";
             int idClient = societe != null && societe.getId() != null ? societe.getId() : 0;
 
+            Styles st = new Styles(wb);
+
             XSSFSheet sheet = wb.createSheet("Facturation");
             sheet.setDisplayGridlines(false);
             sheet.setTabColor(COULEUR_VERT_FONCE);
@@ -82,20 +98,22 @@ final class ExcelFacturationClient {
             colonnes(sheet);
             feuilleImpression(sheet);
 
-            int ligne = ecrireEntete(sheet, 0, client, idClient);
-            int ligneHeader = ecrireHeader(sheet, ligne + 1);
+            int ligne = ecrireEntete(sheet, st, 0, client, idClient);
+            ligne = ecrireSynthese(sheet, st, ligne, liste, debut, fin);
+            int ligneHeader = ecrireHeader(sheet, st, ligne);
             int courant = ligneHeader + 1;
             for (FactureValideeFicheResponse fiche : liste) {
-                courant = ecrireFacture(sheet, courant, fiche);
+                courant = ecrireFacture(sheet, st, courant, fiche);
                 for (FactureValideeFicheResponse.PaiementFicheItem p : fiche.paiements()) {
-                    courant = ecrireReglement(sheet, courant, p);
+                    courant = ecrireReglement(sheet, st, courant, p);
                 }
             }
-            courant = ecrireTotaux(sheet, courant, liste);
-            ecrireSignatures(sheet, courant + 2);
-            ecrireNoteCabinet(sheet, courant + 8);
+            courant = ecrireTotaux(sheet, st, courant, liste);
+            ecrireSignatures(sheet, st, courant + 2);
+            ecrireNoteCabinet(sheet, st, courant + 8);
 
-            ((XSSFSheet) sheet).setRepeatingRows(CellRangeAddress.valueOf("1:" + ligneHeader));
+            // Seule la ligne d'en-tête du tableau est répétée à l'impression (et non le logo).
+            sheet.setRepeatingRows(CellRangeAddress.valueOf(ligneHeader + ":" + ligneHeader));
             sheet.createFreezePane(0, ligneHeader + 1);
             wb.setPrintArea(0, 0, 8, 0, courant + 9);
 
@@ -111,25 +129,150 @@ final class ExcelFacturationClient {
     }
 
     /** Couleurs du préfixe de type dans la désignation (Prestation / Débours / Abonnement). */
-    private static XSSFColor couleurPrestation() {
-        return rgb(0x1E, 0x4F, 0x8F);
-    }
-
-    private static XSSFColor couleurDebours() {
-        return rgb(0x8A, 0x52, 0x00);
-    }
-
-    private static XSSFColor couleurAbonnement() {
-        return rgb(0x1F, 0x6B, 0x3F);
-    }
-
     private static XSSFColor couleurPourTypeObjet(String type) {
         return switch (type != null ? type : "") {
-            case "PRESTATION" -> couleurPrestation();
-            case "DEBOURS" -> couleurDebours();
-            case "ABONNEMENT_MENSUEL" -> couleurAbonnement();
+            case "PRESTATION" -> rgb(0x1E, 0x4F, 0x8F);
+            case "DEBOURS" -> rgb(0x8A, 0x52, 0x00);
+            case "ABONNEMENT_MENSUEL" -> rgb(0x1F, 0x6B, 0x3F);
             default -> COULEUR_TEXTE_INDEX;
         };
+    }
+
+    // ==================================================================
+    // Styles et polices : créés une seule fois par classeur
+    // ==================================================================
+
+    private static final class Styles {
+        private final XSSFWorkbook wb;
+        private final Map<String, XSSFFont> polices = new HashMap<>();
+        private final Map<String, XSSFCellStyle> styles = new HashMap<>();
+        final short fmtNombre;
+        final short fmtTiret;
+
+        Styles(XSSFWorkbook wb) {
+            this.wb = wb;
+            org.apache.poi.ss.usermodel.DataFormat df = wb.createDataFormat();
+            this.fmtNombre = df.getFormat(FORMAT_NOMBRE);
+            this.fmtTiret = df.getFormat(FORMAT_TIRET);
+        }
+
+        XSSFFont police(int taille, boolean gras, boolean italique, XSSFColor couleur) {
+            String cle = taille + "|" + gras + "|" + italique + "|"
+                    + (couleur != null ? couleur.getARGBHex() : "-");
+            return polices.computeIfAbsent(cle, k -> {
+                XSSFFont f = wb.createFont();
+                f.setFontName("Calibri");
+                f.setFontHeightInPoints((short) taille);
+                f.setBold(gras);
+                f.setItalic(italique);
+                if (couleur != null) {
+                    f.setColor(couleur);
+                }
+                return f;
+            });
+        }
+
+        XSSFCellStyle style(String cle, Consumer<XSSFCellStyle> init) {
+            return styles.computeIfAbsent(cle, k -> {
+                XSSFCellStyle cs = wb.createCellStyle();
+                init.accept(cs);
+                return cs;
+            });
+        }
+
+        /**
+         * Style d'une cellule du corps du tableau. Les séparations sont uniquement
+         * des filets du haut : fort pour une facture, très léger pour un règlement.
+         */
+        XSSFCellStyle corps(String cle, XSSFFont f, XSSFColor fond, HorizontalAlignment h,
+                            int indent, boolean wrap, Short fmt, boolean facture) {
+            return style(cle, cs -> {
+                cs.setFont(f);
+                cs.setVerticalAlignment(VerticalAlignment.TOP);
+                cs.setAlignment(h);
+                cs.setIndention((short) indent);
+                cs.setWrapText(wrap);
+                if (fmt != null) {
+                    cs.setDataFormat(fmt);
+                }
+                if (fond != null) {
+                    cs.setFillForegroundColor(fond);
+                    cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+                }
+                cs.setBorderTop(facture ? BorderStyle.THIN : BorderStyle.HAIR);
+                cs.setTopBorderColor(facture ? BORDURE_FORTE : COULEUR_GRIS_BORDURE);
+            });
+        }
+
+        XSSFCellStyle entete(int col) {
+            HorizontalAlignment h = col >= 4 && col <= 6 ? HorizontalAlignment.RIGHT
+                    : col == 7 ? HorizontalAlignment.CENTER : HorizontalAlignment.LEFT;
+            return style("entete|" + h, cs -> {
+                cs.setFont(police(9, true, false, COULEUR_BLANC));
+                cs.setFillForegroundColor(COULEUR_VERT_FONCE);
+                cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+                cs.setVerticalAlignment(VerticalAlignment.CENTER);
+                cs.setAlignment(h);
+                cs.setIndention((short) (h == HorizontalAlignment.CENTER ? 0 : 1));
+                cs.setWrapText(true);
+                cs.setBorderBottom(BorderStyle.MEDIUM);
+                cs.setBottomBorderColor(COULEUR_VERT_MARQUE);
+            });
+        }
+
+        /** Cellule du bandeau de synthèse : fond pâle, filet de couleur en haut (ligne du libellé). */
+        XSSFCellStyle carte(String cle, XSSFFont f, XSSFColor accent, boolean premier, Short fmt) {
+            return style(cle, cs -> {
+                cs.setFont(f);
+                cs.setFillForegroundColor(FOND_CARTE);
+                cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+                cs.setVerticalAlignment(VerticalAlignment.CENTER);
+                cs.setAlignment(HorizontalAlignment.LEFT);
+                cs.setIndention((short) 1);
+                if (fmt != null) {
+                    cs.setDataFormat(fmt);
+                }
+                if (accent != null) {
+                    cs.setBorderTop(BorderStyle.MEDIUM);
+                    cs.setTopBorderColor(accent);
+                }
+                if (premier) {
+                    cs.setBorderLeft(BorderStyle.THICK);
+                    cs.setLeftBorderColor(COULEUR_BLANC);
+                }
+            });
+        }
+
+        XSSFCellStyle total(String cle, XSSFColor couleur, HorizontalAlignment h, Short fmt) {
+            return style(cle, cs -> {
+                cs.setFont(police(11, true, false, couleur));
+                cs.setFillForegroundColor(COULEUR_VERT_FONCE);
+                cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+                cs.setVerticalAlignment(VerticalAlignment.CENTER);
+                cs.setAlignment(h);
+                cs.setIndention((short) 1);
+                if (fmt != null) {
+                    cs.setDataFormat(fmt);
+                }
+                cs.setBorderTop(BorderStyle.MEDIUM);
+                cs.setTopBorderColor(COULEUR_TEXTE_INDEX);
+            });
+        }
+
+        XSSFCellStyle remplissage(XSSFColor couleur) {
+            return style("remplissage|" + couleur.getARGBHex(), cs -> {
+                cs.setFillForegroundColor(couleur);
+                cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            });
+        }
+
+        XSSFCellStyle texte(String cle, XSSFFont f, HorizontalAlignment h) {
+            return style(cle, cs -> {
+                cs.setFont(f);
+                cs.setAlignment(h);
+                cs.setVerticalAlignment(VerticalAlignment.CENTER);
+            });
+        }
     }
 
     // ==================================================================
@@ -172,8 +315,13 @@ final class ExcelFacturationClient {
             hay.append(f.referenceFactureValidee() != null ? f.referenceFactureValidee() : "").append(' ');
             hay.append(f.referenceDemande() != null ? f.referenceDemande() : "").append(' ');
             f.objets().forEach(o -> hay.append(o.libelle() != null ? o.libelle() : "").append(' '));
-            f.paiements().forEach(p ->
-                    hay.append(p.referencePaiement() != null ? p.referencePaiement() : "").append(' '));
+            f.paiements().forEach(p -> {
+                hay.append(p.referencePaiement() != null ? p.referencePaiement() : "").append(' ');
+                hay.append(p.referenceVirement() != null ? p.referenceVirement() : "").append(' ');
+                hay.append(p.numeroCheque() != null ? p.numeroCheque() : "").append(' ');
+                hay.append(p.banque() != null ? p.banque() : "").append(' ');
+                hay.append(p.commentaire() != null ? p.commentaire() : "").append(' ');
+            });
             return hay.toString().toLowerCase().contains(terme);
         };
         return fiches.stream()
@@ -185,8 +333,29 @@ final class ExcelFacturationClient {
                 .toList();
     }
 
-    private static LocalDate dateOrMin(LocalDate d) {
-        return d != null ? d : LocalDate.of(1900, 1, 1);
+    private static String dateTexte(LocalDate d) {
+        return d != null ? DATE_FMT.format(d) : "—";
+    }
+
+    private static String periode(LocalDate debut, LocalDate fin) {
+        if (debut == null && fin == null) {
+            return "Toutes les dates";
+        }
+        if (debut != null && fin != null) {
+            return "Du " + dateTexte(debut) + " au " + dateTexte(fin);
+        }
+        return debut != null ? "À partir du " + dateTexte(debut) : "Jusqu'au " + dateTexte(fin);
+    }
+
+    /** Totaux {facturé, encaissé, reste à payer} sur les factures affichées. */
+    private static BigDecimal[] totaux(List<FactureValideeFicheResponse> liste) {
+        BigDecimal facture = BigDecimal.ZERO;
+        BigDecimal paye = BigDecimal.ZERO;
+        for (FactureValideeFicheResponse f : liste) {
+            facture = facture.add(nullToZero(f.montant()));
+            paye = paye.add(nullToZero(f.montantPaye()));
+        }
+        return new BigDecimal[]{facture, paye, facture.subtract(paye).max(BigDecimal.ZERO)};
     }
 
     private static String prefixObjet(String type) {
@@ -196,61 +365,6 @@ final class ExcelFacturationClient {
             case "ABONNEMENT_MENSUEL" -> "Abonnement";
             default -> type != null ? type : "—";
         };
-    }
-
-    /** Cellule désignation : chaque ligne de service, préfixe coloré selon le type. */
-    private static void setCellDesigRiche(Row row, int col, FactureValideeFicheResponse f,
-                                          XSSFSheet sheet) {
-        Cell c = row.createCell(col);
-        org.apache.poi.xssf.usermodel.XSSFWorkbook wb = (org.apache.poi.xssf.usermodel.XSSFWorkbook)
-                row.getSheet().getWorkbook();
-        XSSFRichTextString rt = new XSSFRichTextString();
-        List<ObjetLigne> objets = f.objets();
-        if (objets == null || objets.isEmpty()) {
-            rt.append(f.objet() != null && !f.objet().isBlank() ? f.objet() : "—", fontTexte(wb));
-        } else {
-            boolean premier = true;
-            for (ObjetLigne o : objets) {
-                if (!premier) {
-                    rt.append("\n", fontTexte(wb));
-                }
-                premier = false;
-                XSSFFont fp = newFont(wb);
-                fp.setBold(true);
-                fp.setFontName("Calibri");
-                fp.setFontHeightInPoints((short) 10);
-                fp.setColor(couleurPourTypeObjet(o.type()));
-                rt.append(prefixObjet(o.type()) + " : ", fp);
-                rt.append(o.libelle() != null ? o.libelle() : "—", fontTexte(wb));
-            }
-        }
-        c.setCellValue(rt);
-        c.setCellStyle(texteStandardMultiligne(sheet));
-    }
-
-    private static org.apache.poi.xssf.usermodel.XSSFFont fontTexte(
-            org.apache.poi.xssf.usermodel.XSSFWorkbook wb) {
-        org.apache.poi.xssf.usermodel.XSSFFont f = newFont(wb);
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 10);
-        f.setColor(COULEUR_TEXTE_INDEX);
-        return f;
-    }
-
-    /** Style « Règlement » coloré (vert) pour la cellule type des paiements. */
-    private static XSSFCellStyle reglementTexteValeurColor(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        org.apache.poi.xssf.usermodel.XSSFFont f = newFont(wb);
-        f.setBold(true);
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 9);
-        f.setColor(couleurAbonnement());
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 4);
-        cs.setAlignment(HorizontalAlignment.CENTER);
-        return cs;
     }
 
     private static String statutFacture(BigDecimal montant, BigDecimal paye) {
@@ -266,11 +380,68 @@ final class ExcelFacturationClient {
         return p.signum() > 0 ? "Partielle" : "Impayée";
     }
 
+    // ------------------------------------------------------------------
+    // Estimation de hauteur (Excel n'ajuste pas seul une hauteur fixée)
+    // ------------------------------------------------------------------
+
+    private static int lignesEstimees(String texte, int largeur) {
+        if (texte == null || texte.isEmpty()) {
+            return 1;
+        }
+        int total = 0;
+        for (String l : texte.split("\n", -1)) {
+            total += Math.max(1, (int) Math.ceil(l.length() / (double) largeur));
+        }
+        return total;
+    }
+
+    private static int lignesDesignation(FactureValideeFicheResponse f) {
+        List<ObjetLigne> objets = f.objets();
+        if (objets == null || objets.isEmpty()) {
+            return lignesEstimees(f.objet(), LARGEUR_DESIGNATION);
+        }
+        int total = 0;
+        for (ObjetLigne o : objets) {
+            String ligne = prefixObjet(o.type()) + " : " + (o.libelle() != null ? o.libelle() : "—");
+            total += lignesEstimees(ligne, LARGEUR_DESIGNATION);
+        }
+        return total;
+    }
+
+    private static float hauteur(int lignes, float parLigne, float marge, float min) {
+        return Math.min(409f, Math.max(min, parLigne * lignes + marge));
+    }
+
+    /** Cellule désignation : chaque ligne de service, préfixe coloré selon le type. */
+    private static void setCellDesigRiche(Row row, int col, FactureValideeFicheResponse f, Styles st) {
+        Cell c = row.createCell(col);
+        XSSFFont fTexte = st.police(10, false, false, COULEUR_TEXTE_INDEX);
+        XSSFRichTextString rt = new XSSFRichTextString();
+        List<ObjetLigne> objets = f.objets();
+        if (objets == null || objets.isEmpty()) {
+            rt.append(f.objet() != null && !f.objet().isBlank() ? f.objet() : "—", fTexte);
+        } else {
+            boolean premier = true;
+            for (ObjetLigne o : objets) {
+                if (!premier) {
+                    rt.append("\n", fTexte);
+                }
+                premier = false;
+                rt.append(prefixObjet(o.type()) + " : ",
+                        st.police(10, true, false, couleurPourTypeObjet(o.type())));
+                rt.append(o.libelle() != null ? o.libelle() : "—", fTexte);
+            }
+        }
+        c.setCellValue(rt);
+        c.setCellStyle(st.corps("f|desig", fTexte, FOND_FACTURE, HorizontalAlignment.LEFT,
+                1, true, null, true));
+    }
+
     // ==================================================================
     // Feuille : colonnes et mise en page
     // ==================================================================
 
-    private static void colonnes(Sheet sheet) {
+    private static void colonnes(XSSFSheet sheet) {
         sheet.setColumnWidth(0, 16 * 256);
         sheet.setColumnWidth(1, 21 * 256);
         sheet.setColumnWidth(2, 17 * 256);
@@ -310,23 +481,22 @@ final class ExcelFacturationClient {
     // En-tête CABEX : logo + bande de titre
     // ==================================================================
 
-    private static int ecrireEntete(XSSFSheet sheet, int ligne, String client, int idClient) {
-        org.apache.poi.xssf.usermodel.XSSFWorkbook wb = sheet.getWorkbook();
+    private static int ecrireEntete(XSSFSheet sheet, Styles st, int ligne, String client, int idClient) {
+        XSSFWorkbook wb = sheet.getWorkbook();
 
-        // Bande verte super-fine (filigrane décoratif) en haut
+        // Bande verte super-fine en haut
         Row strip = sheet.createRow(ligne);
         strip.setHeightInPoints(4f);
         for (int i = 0; i <= 8; i++) {
-            Cell c = strip.createCell(i);
-            c.setCellStyle(remplissage(wb, COULEUR_VERT_MARQUE));
+            strip.createCell(i).setCellStyle(st.remplissage(COULEUR_VERT_MARQUE));
         }
         sheet.createRow(ligne + 1).setHeightInPoints(6f);
 
         // Zone logo + titre sur 3 lignes
-        Row logoRow = sheet.createRow(ligne + 2);
-        logoRow.setHeightInPoints(115f);
+        Row labelRow = sheet.createRow(ligne + 2);
+        labelRow.setHeightInPoints(16f);
         Row titreRow = sheet.createRow(ligne + 3);
-        titreRow.setHeightInPoints(28f);
+        titreRow.setHeightInPoints(30f);
         Row codeRow = sheet.createRow(ligne + 4);
         codeRow.setHeightInPoints(20f);
 
@@ -352,44 +522,105 @@ final class ExcelFacturationClient {
         }
 
         // Ligne « FACTURATION DU CLIENT »
-        Row labelRow = sheet.createRow(ligne + 2);
-        labelRow.setHeightInPoints(14f);
         Cell label = labelRow.createCell(3);
         label.setCellValue("F A C T U R A T I O N   D U   C L I E N T");
-        label.setCellStyle(texteBoldCustom(wb, COULEUR_GRIS_TEXTE, (short) 9));
+        label.setCellStyle(st.texte("entete|label", st.police(9, true, false, COULEUR_GRIS_TEXTE),
+                HorizontalAlignment.LEFT));
 
         // Nom du client (grand, vert foncé CABEX)
         Cell nom = titreRow.createCell(3);
         nom.setCellValue(client);
-        nom.setCellStyle(texteBoldCustom(wb, COULEUR_VERT_FONCE, (short) 22));
+        nom.setCellStyle(st.texte("entete|nom", st.police(22, true, false, COULEUR_VERT_FONCE),
+                HorizontalAlignment.LEFT));
 
         // Code CLI + date de génération
         Cell code = codeRow.createCell(3);
         code.setCellValue("CLI-" + String.format("%04d", idClient)
                 + "   ·   Généré le " + DATE_FMT.format(LocalDate.now()));
-        code.setCellStyle(texteItalicGris(wb, (short) 9));
+        code.setCellStyle(st.texte("entete|code", st.police(9, false, true, COULEUR_GRIS_TEXTE),
+                HorizontalAlignment.LEFT));
 
         // Filet vert sous l'en-tête
         int sepRow = ligne + 5;
         Row sep = sheet.createRow(sepRow);
         sep.setHeightInPoints(3f);
         for (int i = 0; i <= 8; i++) {
-            Cell c = sep.createCell(i);
-            c.setCellStyle(remplissage(wb, COULEUR_VERT_FONCE));
+            sep.createCell(i).setCellStyle(st.remplissage(COULEUR_VERT_FONCE));
         }
         return sepRow + 1;
     }
 
-    private static int ecrireHeader(XSSFSheet sheet, int ligne) {
+    // ==================================================================
+    // Bandeau de synthèse
+    // ==================================================================
+
+    private static int ecrireSynthese(XSSFSheet sheet, Styles st, int ligne,
+                                      List<FactureValideeFicheResponse> liste,
+                                      LocalDate debut, LocalDate fin) {
+        BigDecimal[] t = totaux(liste);
+        boolean impaye = t[2].signum() > 0;
+
+        sheet.createRow(ligne).setHeightInPoints(8f);
+        Row rLabel = sheet.createRow(ligne + 1);
+        rLabel.setHeightInPoints(16f);
+        Row rValeur = sheet.createRow(ligne + 2);
+        rValeur.setHeightInPoints(28f);
+
+        carte(sheet, st, rLabel, rValeur, "periode", 0, 2, "PÉRIODE", periode(debut, fin),
+                COULEUR_VERT_FONCE, COULEUR_TEXTE_INDEX);
+        carte(sheet, st, rLabel, rValeur, "facture", 3, 3, "TOTAL FACTURÉ", t[0],
+                COULEUR_VERT_FONCE, COULEUR_TEXTE_INDEX);
+        carte(sheet, st, rLabel, rValeur, "encaisse", 4, 5, "TOTAL ENCAISSÉ", t[1],
+                COULEUR_VERT_OK, COULEUR_VERT_OK);
+        carte(sheet, st, rLabel, rValeur, "reste", 6, 7, "RESTE À PAYER", t[2],
+                impaye ? COULEUR_ROUGE : COULEUR_VERT_OK,
+                impaye ? COULEUR_ROUGE : COULEUR_VERT_OK);
+        carte(sheet, st, rLabel, rValeur, "nombre", 8, 8, "NOMBRE DE FACTURES", liste.size(),
+                COULEUR_VERT_FONCE, COULEUR_TEXTE_INDEX);
+
+        sheet.createRow(ligne + 3).setHeightInPoints(10f);
+        return ligne + 4;
+    }
+
+    /** Une « carte » du bandeau : libellé (ligne 1) et valeur (ligne 2), fusionnés sur c1..c2. */
+    private static void carte(XSSFSheet sheet, Styles st, Row rLabel, Row rValeur, String nom,
+                              int c1, int c2, String label, Object valeur,
+                              XSSFColor accent, XSSFColor couleurValeur) {
+        boolean nombre = valeur instanceof Number;
+        Short fmt = valeur instanceof BigDecimal ? Short.valueOf(st.fmtNombre) : null;
+        XSSFFont fLabel = st.police(8, true, false, COULEUR_GRIS_TEXTE);
+        XSSFFont fValeur = st.police(nombre ? 14 : 12, true, false, couleurValeur);
+
+        for (int c = c1; c <= c2; c++) {
+            boolean premier = c == c1;
+            rLabel.createCell(c).setCellStyle(
+                    st.carte("cl|" + nom + "|" + premier, fLabel, accent, premier, null));
+            rValeur.createCell(c).setCellStyle(
+                    st.carte("cv|" + nom + "|" + premier, fValeur, null, premier, fmt));
+        }
+        rLabel.getCell(c1).setCellValue(label);
+        Cell v = rValeur.getCell(c1);
+        if (nombre) {
+            v.setCellValue(((Number) valeur).doubleValue());
+        } else {
+            v.setCellValue(String.valueOf(valeur));
+        }
+        if (c2 > c1) {
+            sheet.addMergedRegion(new CellRangeAddress(rLabel.getRowNum(), rLabel.getRowNum(), c1, c2));
+            sheet.addMergedRegion(new CellRangeAddress(rValeur.getRowNum(), rValeur.getRowNum(), c1, c2));
+        }
+    }
+
+    private static int ecrireHeader(XSSFSheet sheet, Styles st, int ligne) {
         Row header = sheet.createRow(ligne);
-        header.setHeightInPoints(30f);
+        header.setHeightInPoints(32f);
         String[] entetes = {"DATE FACTURE", "RÉFÉRENCE FACTURE", "TYPE", "DÉSIGNATION",
                 "MONTANT FACTURÉ", "MONTANT ENCAISSÉ", "MONTANT IMPAYÉ",
                 "ÉTAT DE PAIEMENT", "OBSERVATION"};
         for (int i = 0; i < entetes.length; i++) {
             Cell c = header.createCell(i);
             c.setCellValue(entetes[i]);
-            c.setCellStyle(styleEnteteTableau(sheet, i));
+            c.setCellStyle(st.entete(i));
         }
         return ligne + 1;
     }
@@ -398,43 +629,119 @@ final class ExcelFacturationClient {
     // Lignes du tableau
     // ==================================================================
 
-    private static int ecrireFacture(XSSFSheet sheet, int ligne, FactureValideeFicheResponse fiche) {
+    private static int ecrireFacture(XSSFSheet sheet, Styles st, int ligne,
+                                     FactureValideeFicheResponse fiche) {
         BigDecimal montant = nullToZero(fiche.montant());
         BigDecimal paye = nullToZero(fiche.montantPaye());
         BigDecimal reste = nullToZero(fiche.resteAPayer());
-        int nbLignes = Math.max(1, fiche.objets() != null ? fiche.objets().size() : 1);
 
         Row row = sheet.createRow(ligne);
-        row.setHeightInPoints(Math.max(20f, 14f * nbLignes + 6f));
-        setCell(row, 0, DATE_FMT.format(dateOrMin(fiche.dateFactureValidee())), texteStandard(sheet));
-        setCell(row, 1, fiche.referenceFactureValidee(), texteStandardGras(sheet));
-        setCell(row, 2, "—", texteStandard(sheet));
-        setCellDesigRiche(row, 3, fiche, sheet);
-        setChiffre(row, 4, montant, nombreStandard(sheet));
-        setChiffre(row, 5, paye, nombreStandard(sheet));
-        setChiffre(row, 6, reste, nombreImpayeeStandard(sheet, reste));
-        setCell(row, 7, statutFacture(montant, paye), etatStandard(sheet, montant, paye));
-        setCell(row, 8, "—", texteStandard(sheet));
+        row.setHeightInPoints(hauteur(lignesDesignation(fiche), 13.5f, 8f, 22f));
+
+        XSSFFont fTexte = st.police(10, false, false, COULEUR_TEXTE_INDEX);
+        XSSFFont fGras = st.police(10, true, false, COULEUR_TEXTE_INDEX);
+        XSSFFont fRouge = st.police(10, true, false, COULEUR_ROUGE);
+        XSSFFont fTag = st.police(9, true, false, COULEUR_VERT_FONCE);
+        Short tiret = st.fmtTiret;
+        HorizontalAlignment g = HorizontalAlignment.LEFT;
+        HorizontalAlignment d = HorizontalAlignment.RIGHT;
+
+        setCell(row, 0, dateTexte(fiche.dateFactureValidee()),
+                st.corps("f|texte", fTexte, FOND_FACTURE, g, 1, false, null, true));
+        setCell(row, 1, fiche.referenceFactureValidee(),
+                st.corps("f|gras", fGras, FOND_FACTURE, g, 1, false, null, true));
+        setCell(row, 2, "Facture",
+                st.corps("f|tag", fTag, COULEUR_VERT_PALE, HorizontalAlignment.CENTER, 0, false, null, true));
+        setCellDesigRiche(row, 3, fiche, st);
+        setChiffre(row, 4, montant,
+                st.corps("f|facture", fGras, FOND_FACTURE, d, 1, false, tiret, true));
+        setChiffre(row, 5, paye,
+                st.corps("f|encaisse", fTexte, FOND_FACTURE, d, 1, false, tiret, true));
+        setChiffre(row, 6, reste, reste.signum() > 0
+                ? st.corps("f|reste|rouge", fRouge, FOND_FACTURE, d, 1, false, tiret, true)
+                : st.corps("f|reste|zero", fTexte, FOND_FACTURE, d, 1, false, tiret, true));
+        setCell(row, 7, statutFacture(montant, paye), styleStatut(st, statutFacture(montant, paye)));
+        setCell(row, 8, "", st.corps("f|texte", fTexte, FOND_FACTURE, g, 1, false, null, true));
         return ligne + 1;
     }
 
-    private static int ecrireReglement(XSSFSheet sheet, int ligne,
+    /** Pastille d'état de paiement : texte et fond colorés selon le statut. */
+    private static XSSFCellStyle styleStatut(Styles st, String statut) {
+        XSSFColor couleur;
+        XSSFColor fond;
+        switch (statut) {
+            case "Soldée" -> {
+                couleur = COULEUR_VERT_OK;
+                fond = FOND_OK;
+            }
+            case "Partielle" -> {
+                couleur = COULEUR_AMBRE;
+                fond = FOND_PARTIEL;
+            }
+            case "Impayée" -> {
+                couleur = COULEUR_ROUGE;
+                fond = FOND_IMPAYE;
+            }
+            default -> {
+                couleur = COULEUR_GRIS_TEXTE;
+                fond = FOND_FACTURE;
+            }
+        }
+        return st.corps("statut|" + statut, st.police(9, true, false, couleur), fond,
+                HorizontalAlignment.CENTER, 0, false, null, true);
+    }
+
+    /** Mode + référence virement / n° chèque + banque, sur plusieurs lignes. */
+    private static String detailsModePaiement(FactureValideeFicheResponse.PaiementFicheItem p) {
+        StringBuilder sb = new StringBuilder(
+                p.libelleMode() != null && !p.libelleMode().isBlank() ? p.libelleMode() : "—");
+        String code = p.codeMode();
+        if (code != null && code.equalsIgnoreCase("VIREMENT")) {
+            if (p.banque() != null && !p.banque().isBlank()) {
+                sb.append(" : ").append(p.banque().trim());
+            }
+            if (p.referenceVirement() != null && !p.referenceVirement().isBlank()) {
+                sb.append("\nRéf : ").append(p.referenceVirement().trim());
+            }
+        } else if (code != null && code.equalsIgnoreCase("CHEQUE")) {
+            if (p.banque() != null && !p.banque().isBlank()) {
+                sb.append(" : ").append(p.banque().trim());
+            }
+            if (p.numeroCheque() != null && !p.numeroCheque().isBlank()) {
+                sb.append("\nChèque n° ").append(p.numeroCheque().trim());
+            }
+        }
+        return sb.toString();
+    }
+
+    private static int ecrireReglement(XSSFSheet sheet, Styles st, int ligne,
                                        FactureValideeFicheResponse.PaiementFicheItem p) {
         Row row = sheet.createRow(ligne);
-        row.setHeightInPoints(18f);
-        setCell(row, 0, DATE_FMT.format(dateOrMin(p.datePaiement())), reglementIndente(sheet, 4));
-        setCell(row, 1, p.referencePaiement(), reglementIndente(sheet, 4));
-        setCell(row, 2, "Règlement", reglementTexteValeurColor(sheet));
-        setCell(row, 3, p.libelleMode() != null ? p.libelleMode() : "—", reglementIndente(sheet, 4));
-        setChiffre(row, 4, BigDecimal.ZERO, reglementNombre(sheet));
-        setChiffre(row, 5,
-                p.montantPaye() != null ? p.montantPaye() : BigDecimal.ZERO, reglementNombre(sheet));
-        setChiffre(row, 6, BigDecimal.ZERO, reglementNombre(sheet));
-        setCell(row, 7, "Encaissé", reglementEncaisse(sheet));
-        setCell(row, 8,
-                p.commentaire() != null && !p.commentaire().isBlank()
-                        ? p.commentaire().trim() : "—",
-                reglementIndente(sheet, 4));
+        String details = detailsModePaiement(p);
+        String obs = p.commentaire() != null && !p.commentaire().isBlank() ? p.commentaire().trim() : "";
+        int lignes = Math.max(lignesEstimees(details, LARGEUR_DESIGNATION),
+                lignesEstimees(obs, LARGEUR_OBSERVATION));
+        row.setHeightInPoints(hauteur(lignes, 12.5f, 7f, 20f));
+
+        XSSFFont fReg = st.police(9, false, false, GRIS_REGLEMENT);
+        XSSFFont fRegGras = st.police(9, true, false, GRIS_REGLEMENT);
+        XSSFFont fRegVert = st.police(9, true, false, COULEUR_VERT_OK);
+        Short nombre = st.fmtNombre;
+        HorizontalAlignment g = HorizontalAlignment.LEFT;
+        HorizontalAlignment d = HorizontalAlignment.RIGHT;
+        HorizontalAlignment c = HorizontalAlignment.CENTER;
+
+        // Seule la date est décalée : les autres colonnes restent alignées sur leur en-tête
+        setCell(row, 0, dateTexte(p.datePaiement()), st.corps("r|date", fReg, null, g, 3, false, null, false));
+        setCell(row, 1, p.referencePaiement(), st.corps("r|texte", fReg, null, g, 1, false, null, false));
+        setCell(row, 2, "Règlement", st.corps("r|tag", fRegVert, COULEUR_VERT_PALE, c, 0, false, null, false));
+        setCell(row, 3, details, st.corps("r|details", fRegGras, null, g, 1, true, null, false));
+        setCell(row, 4, "", st.corps("r|nombre", fReg, null, d, 1, false, nombre, false));
+        setChiffre(row, 5, p.montantPaye() != null ? p.montantPaye() : BigDecimal.ZERO,
+                st.corps("r|encaisse", fRegVert, null, d, 1, false, nombre, false));
+        setCell(row, 6, "", st.corps("r|nombre", fReg, null, d, 1, false, nombre, false));
+        setCell(row, 7, "Encaissé", st.corps("r|etat", fRegVert, null, c, 0, false, null, false));
+        setCell(row, 8, obs, st.corps("r|obs", fReg, null, g, 1, true, null, false));
         return ligne + 1;
     }
 
@@ -442,83 +749,82 @@ final class ExcelFacturationClient {
     // Totaux + signatures + note CABEX
     // ==================================================================
 
-    private static int ecrireTotaux(XSSFSheet sheet, int ligne, List<FactureValideeFicheResponse> liste) {
-        org.apache.poi.xssf.usermodel.XSSFWorkbook wb = sheet.getWorkbook();
-        BigDecimal totalFacture = BigDecimal.ZERO;
-        BigDecimal totalPaye = BigDecimal.ZERO;
-        for (FactureValideeFicheResponse f : liste) {
-            totalFacture = totalFacture.add(nullToZero(f.montant()));
-            totalPaye = totalPaye.add(nullToZero(f.montantPaye()));
-        }
-        BigDecimal reste = totalFacture.subtract(totalPaye).max(BigDecimal.ZERO);
+    private static int ecrireTotaux(XSSFSheet sheet, Styles st, int ligne,
+                                    List<FactureValideeFicheResponse> liste) {
+        BigDecimal[] t = totaux(liste);
 
         Row row = sheet.createRow(ligne);
-        row.setHeightInPoints(24f);
+        row.setHeightInPoints(26f);
 
-        Cell label = row.createCell(0);
+        XSSFCellStyle label = st.total("tot|label", COULEUR_BLANC, HorizontalAlignment.LEFT, null);
+        XSSFCellStyle nombre = st.total("tot|nombre", COULEUR_BLANC, HorizontalAlignment.RIGHT, st.fmtNombre);
+        XSSFCellStyle impaye = st.total("tot|impaye", ROUGE_CLAIR, HorizontalAlignment.RIGHT, st.fmtNombre);
+
+        for (int c = 0; c <= 3; c++) {
+            row.createCell(c).setCellStyle(label);
+        }
+        row.getCell(0).setCellValue("TOTAL");
         sheet.addMergedRegion(new CellRangeAddress(ligne, ligne, 0, 3));
-        label.setCellValue("TOTAUX (vue courante)");
-        label.setCellStyle(totauxLabel(wb));
 
-        setChiffreStyled(row, 4, totalFacture, totauxNombre(wb));
-        setChiffreStyled(row, 5, totalPaye, totauxNombre(wb));
-        setChiffreStyled(row, 6, reste, totauxImpayee(wb));
-
-        Cell vide = row.createCell(7);
-        vide.setCellStyle(totauxLabel(wb));
-        Cell vide2 = row.createCell(8);
-        vide2.setCellStyle(totauxLabel(wb));
+        setChiffre(row, 4, t[0], nombre);
+        setChiffre(row, 5, t[1], nombre);
+        setChiffre(row, 6, t[2], impaye);
+        row.createCell(7).setCellStyle(label);
+        row.createCell(8).setCellStyle(label);
         return ligne + 1;
     }
 
-    private static void ecrireSignatures(XSSFSheet sheet, int ligne) {
-        org.apache.poi.xssf.usermodel.XSSFWorkbook wb = sheet.getWorkbook();
+    private static void ecrireSignatures(XSSFSheet sheet, Styles st, int ligne) {
         int sigRow = ligne + 1;
         Row titre = sheet.createRow(sigRow);
         titre.setHeightInPoints(20f);
         Row zone = sheet.createRow(sigRow + 1);
         zone.setHeightInPoints(70f);
 
+        XSSFCellStyle styleTitre = st.texte("sig|label", st.police(9, false, true, COULEUR_GRIS_TEXTE),
+                HorizontalAlignment.CENTER);
+        XSSFCellStyle styleZone = st.style("sig|zone", cs -> {
+            cs.setBorderBottom(BorderStyle.THIN);
+            cs.setBottomBorderColor(rgb(0x6B, 0x72, 0x80));
+        });
+
         String[] labels = {"Client",
-                "Responsable Traitement — Dossiers Clients",
-                "Responsable Audit — Contrôleur de Gestion",
-                "Manager"};
-        int[] cols = {0, 2, 4, 6};
+                "Responsable Traitement — Dossier client",
+                "Responsable Audit — Contrôleur de gestion",
+                "Observation",
+                "Mode paiement"};
+        int[] cols = {0, 2, 4, 6, 8};
         for (int i = 0; i < labels.length; i++) {
             int col = cols[i];
-            sheet.addMergedRegion(new CellRangeAddress(sigRow, sigRow, col, col + 1));
-            sheet.addMergedRegion(new CellRangeAddress(sigRow + 1, sigRow + 1, col, col + 1));
-
-            Cell titreCell = titre.createCell(col);
-            titreCell.setCellValue(labels[i]);
-            titreCell.setCellStyle(signatureLabel(wb));
-
-            Cell areaCell = zone.createCell(col);
-            areaCell.setCellStyle(signatureArea(wb));
+            int fin = col < 8 ? col + 1 : col;
+            // Le style est posé sur toutes les cellules de la fusion pour que le filet couvre toute la largeur
+            for (int c = col; c <= fin; c++) {
+                titre.createCell(c).setCellStyle(styleTitre);
+                zone.createCell(c).setCellStyle(styleZone);
+            }
+            titre.getCell(col).setCellValue(labels[i]);
+            if (col < 8) {
+                sheet.addMergedRegion(new CellRangeAddress(sigRow, sigRow, col, col + 1));
+                sheet.addMergedRegion(new CellRangeAddress(sigRow + 1, sigRow + 1, col, col + 1));
+            }
         }
     }
 
-    private static void ecrireNoteCabinet(XSSFSheet sheet, int ligne) {
-        org.apache.poi.xssf.usermodel.XSSFWorkbook wb = sheet.getWorkbook();
+    private static void ecrireNoteCabinet(XSSFSheet sheet, Styles st, int ligne) {
         Row row = sheet.createRow(ligne);
         row.setHeightInPoints(14f);
-        Cell c = row.createCell(0);
+        XSSFCellStyle cs = st.texte("note", st.police(8, false, true, COULEUR_GRIS_TEXTE),
+                HorizontalAlignment.CENTER);
+        for (int c = 0; c <= 8; c++) {
+            row.createCell(c).setCellStyle(cs);
+        }
+        row.getCell(0).setCellValue(
+                "CABINET EXCELLENT · LOT II P 154 JC AVARADOHA, Antananarivo 101, Madagascar · accueil.cabex@gmail.com");
         sheet.addMergedRegion(new CellRangeAddress(ligne, ligne, 0, 8));
-        c.setCellValue("CABINET EXCELLENT · LOT II P 154 JC AVARADOHA, Antananarivo 101, Madagascar · accueil.cabex@gmail.com");
-        org.apache.poi.xssf.usermodel.XSSFFont f = wb.createFont();
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 8);
-        f.setItalic(true);
-        f.setColor(COULEUR_GRIS_TEXTE);
-        XSSFCellStyle cs = wb.createCellStyle();
-        cs.setFont(f);
-        cs.setAlignment(HorizontalAlignment.CENTER);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        c.setCellStyle(cs);
     }
 
     // ==================================================================
-    // Helpers cellule (définition + style)
+    // Helpers cellule
     // ==================================================================
 
     private static void setCell(Row row, int col, String value, CellStyle style) {
@@ -528,362 +834,11 @@ final class ExcelFacturationClient {
     }
 
     private static void setChiffre(Row row, int col, BigDecimal value, CellStyle style) {
-        Cell c = row.createCell(col);
-        setChiffreStyled(row, col, value, style);
-    }
-
-    private static void setChiffreStyled(Row row, int col, BigDecimal value, CellStyle style) {
         Cell c = row.getCell(col);
         if (c == null) {
             c = row.createCell(col);
         }
-        BigDecimal v = value != null ? value : BigDecimal.ZERO;
-        c.setCellValue(v.doubleValue());
+        c.setCellValue((value != null ? value : BigDecimal.ZERO).doubleValue());
         c.setCellStyle(style);
-    }
-
-    private static XSSFCellStyle style(Workbook wb, XSSFCellStyle cs, XSSFFont f) {
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        return cs;
-    }
-
-    private static org.apache.poi.xssf.usermodel.XSSFFont newFont(Workbook wb) {
-        return ((org.apache.poi.xssf.usermodel.XSSFWorkbook) wb).createFont();
-    }
-
-    private static org.apache.poi.xssf.usermodel.XSSFFont font(Workbook wb, String name,
-                                                              short size, boolean bold,
-                                                              XSSFColor color) {
-        XSSFFont f = newFont(wb);
-        f.setFontName(name);
-        f.setFontHeightInPoints(size);
-        f.setBold(bold);
-        if (color != null) {
-            f.setColor(color);
-        }
-        return f;
-    }
-
-    private static XSSFCellStyle remplir(XSSFWorkbook wb, XSSFColor fillColor) {
-        XSSFCellStyle cs = wb.createCellStyle();
-        cs.setFillForegroundColor(fillColor);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        return cs;
-    }
-
-    private static XSSFCellStyle remplissage(Workbook wb, XSSFColor color) {
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFillForegroundColor(color);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        return cs;
-    }
-
-    private static XSSFCellStyle texteBoldCustom(Workbook wb, XSSFColor color,
-                                                 short size) {
-        XSSFFont f = font(wb, "Calibri", size, true, color);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        return cs;
-    }
-
-    private static XSSFCellStyle texteItalicGris(Workbook wb, short size) {
-        XSSFFont f = (XSSFFont) newFont(wb);
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints(size);
-        f.setItalic(true);
-        f.setColor(COULEUR_GRIS_TEXTE);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        return cs;
-    }
-
-    private static XSSFCellStyle styleEnteteTableau(Sheet sheet, int col) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 9, true, COULEUR_BLANC);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_FONCE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setWrapText(true);
-        cs.setBorderBottom(BorderStyle.THIN);
-        cs.setBottomBorderColor(COULEUR_VERT_MARQUE);
-        cs.setAlignment(col >= 4 && col <= 6
-                ? HorizontalAlignment.RIGHT : HorizontalAlignment.LEFT);
-        return cs;
-    }
-
-    private static XSSFCellStyle styleGeneral(Sheet sheet, int indent) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, true, COULEUR_TEXTE_INDEX);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_PALE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) indent);
-        return cs;
-    }
-
-    private static XSSFCellStyle nombreGeneral(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, true, COULEUR_TEXTE_INDEX);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_PALE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setDataFormat(wb.createDataFormat().getFormat(FORMAT_NOMBRE));
-        return cs;
-    }
-
-    private static XSSFCellStyle nombreGeneralRouge(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, true, COULEUR_ROUGE);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_PALE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setDataFormat(wb.createDataFormat().getFormat(FORMAT_NOMBRE));
-        return cs;
-    }
-
-    private static XSSFCellStyle texteStandard(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, false, null);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 2);
-        return cs;
-    }
-
-    private static XSSFCellStyle texteStandardGras(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, true, null);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 2);
-        return cs;
-    }
-
-    private static XSSFCellStyle texteStandardMultiligne(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, false, null);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 2);
-        cs.setWrapText(true);
-        return cs;
-    }
-
-    private static XSSFCellStyle nombreStandard(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, false, null);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setIndention((short) 2);
-        return cs;
-    }
-
-    private static XSSFCellStyle texteStandardIndente(Sheet sheet, int indent) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, false, null);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) indent);
-        return cs;
-    }
-
-    private static XSSFCellStyle nombreStandardIndente(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, false, null);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 2);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setDataFormat(wb.createDataFormat().getFormat(FORMAT_NOMBRE));
-        return cs;
-    }
-
-
-    private static XSSFCellStyle nombreImpayeeStandard(Sheet sheet, BigDecimal reste) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) newFont(wb);
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 10);
-        f.setBold(reste.signum() > 0);
-        f.setColor(reste.signum() > 0 ? COULEUR_ROUGE : COULEUR_VERT_OK);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 2);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setDataFormat(wb.createDataFormat().getFormat(FORMAT_NOMBRE));
-        return cs;
-    }
-
-    private static XSSFCellStyle reglementIndente(Sheet sheet, int indent) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) newFont(wb);
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 9);
-        f.setItalic(true);
-        f.setColor(COULEUR_GRIS_TEXTE);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) indent);
-        return cs;
-    }
-
-    private static XSSFCellStyle reglementNombre(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) newFont(wb);
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 9);
-        f.setItalic(true);
-        f.setColor(COULEUR_GRIS_TEXTE);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 4);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setDataFormat(wb.createDataFormat().getFormat(FORMAT_NOMBRE));
-        return cs;
-    }
-
-    private static XSSFCellStyle reglementEncaisse(Sheet sheet) {
-        Workbook wb = sheet.getWorkbook();
-        XSSFFont f = (XSSFFont) newFont(wb);
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 9);
-        f.setBold(true);
-        f.setItalic(true);
-        f.setColor(COULEUR_VERT_OK);
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 4);
-        return cs;
-    }
-
-    private static XSSFCellStyle etatStandard(Sheet sheet, BigDecimal montant, BigDecimal paye) {
-        Workbook wb = sheet.getWorkbook();
-        String statut = statutFacture(montant, paye);
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, true, null);
-        switch (statut) {
-            case "Soldée", "Encaissé" -> f.setColor(COULEUR_VERT_OK);
-            case "Partielle" -> f.setColor(COULEUR_AMBRE);
-            case "Impayée" -> f.setColor(COULEUR_ROUGE);
-            default -> f.setColor(COULEUR_GRIS_TEXTE);
-        }
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setIndention((short) 2);
-        return cs;
-    }
-
-    private static XSSFCellStyle etatGeneral(Sheet sheet, BigDecimal montant, BigDecimal paye) {
-        Workbook wb = sheet.getWorkbook();
-        String statut = statutFacture(montant, paye);
-        XSSFFont f = (XSSFFont) font(wb, "Calibri", (short) 10, true, null);
-        switch (statut) {
-            case "Soldée", "Encaissé" -> f.setColor(COULEUR_VERT_OK);
-            case "Partielle" -> f.setColor(COULEUR_AMBRE);
-            case "Impayée" -> f.setColor(COULEUR_ROUGE);
-            default -> f.setColor(COULEUR_GRIS_TEXTE);
-        }
-        XSSFCellStyle cs = (XSSFCellStyle) wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_PALE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        return cs;
-    }
-
-    private static XSSFCellStyle totauxLabel(org.apache.poi.xssf.usermodel.XSSFWorkbook wb) {
-        XSSFFont f = wb.createFont();
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 10);
-        f.setBold(true);
-        f.setColor(COULEUR_BLANC);
-        XSSFCellStyle cs = wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_FONCE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setBorderTop(BorderStyle.MEDIUM);
-        cs.setTopBorderColor(COULEUR_TEXTE_INDEX);
-        return cs;
-    }
-
-    private static XSSFCellStyle totauxNombre(org.apache.poi.xssf.usermodel.XSSFWorkbook wb) {
-        XSSFFont f = wb.createFont();
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 10);
-        f.setBold(true);
-        f.setColor(COULEUR_BLANC);
-        XSSFCellStyle cs = wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_FONCE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setDataFormat(wb.createDataFormat().getFormat(FORMAT_NOMBRE));
-        cs.setBorderTop(BorderStyle.MEDIUM);
-        cs.setTopBorderColor(COULEUR_TEXTE_INDEX);
-        return cs;
-    }
-
-    private static XSSFCellStyle totauxImpayee(org.apache.poi.xssf.usermodel.XSSFWorkbook wb) {
-        XSSFFont f = wb.createFont();
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 10);
-        f.setBold(true);
-        f.setColor(new XSSFColor(new byte[]{(byte) 0xFF, (byte) 0xB4, (byte) 0xB4}, null));
-        XSSFCellStyle cs = wb.createCellStyle();
-        cs.setFont(f);
-        cs.setFillForegroundColor(COULEUR_VERT_FONCE);
-        cs.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        cs.setAlignment(HorizontalAlignment.RIGHT);
-        cs.setDataFormat(wb.createDataFormat().getFormat(FORMAT_NOMBRE));
-        cs.setBorderTop(BorderStyle.MEDIUM);
-        cs.setTopBorderColor(COULEUR_TEXTE_INDEX);
-        return cs;
-    }
-
-    private static XSSFCellStyle signatureArea(org.apache.poi.xssf.usermodel.XSSFWorkbook wb) {
-        XSSFCellStyle cs = wb.createCellStyle();
-        cs.setBorderBottom(BorderStyle.THIN);
-        cs.setBottomBorderColor(new XSSFColor(new byte[]{0x6B, 0x72, (byte) 0x80}, null));
-        return cs;
-    }
-
-    private static XSSFCellStyle signatureLabel(org.apache.poi.xssf.usermodel.XSSFWorkbook wb) {
-        XSSFFont f = wb.createFont();
-        f.setFontName("Calibri");
-        f.setFontHeightInPoints((short) 9);
-        f.setItalic(true);
-        f.setColor(COULEUR_GRIS_TEXTE);
-        XSSFCellStyle cs = wb.createCellStyle();
-        cs.setFont(f);
-        cs.setAlignment(HorizontalAlignment.CENTER);
-        cs.setVerticalAlignment(VerticalAlignment.CENTER);
-        return cs;
     }
 }

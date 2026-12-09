@@ -255,6 +255,44 @@ public class FactureService {
     }
 
     /**
+     * Change le mode de facturation d'une demande encore modifiable : les
+     * proformas EN_ATTENTE existantes sont supprimées puis régénérées selon le
+     * nouveau mode. Une proforma déjà validée bloque l'opération.
+     */
+    @Transactional
+    public void changerModeFacturation(Integer demandeId, String mode) {
+        String nouveauMode = normaliserMode(mode);
+        DemandeService demande = verifierDemande(demandeId);
+        exigerEnAttente(demande);
+        List<Facture> factures = factureRepository.findByDemandeId(demandeId);
+        if (factures.isEmpty()) {
+            return;
+        }
+        for (Facture facture : factures) {
+            if (!FACTURE_PROFORMA.equals(facture.getStatut())) {
+                throw new BusinessException("La facture " + facture.getReferenceFacture()
+                        + " est déjà validée : changement de mode impossible");
+            }
+        }
+        String modeActuel = factures.get(0).getModeFacturation();
+        if (nouveauMode.equalsIgnoreCase(modeActuel)) {
+            return;
+        }
+        for (Facture facture : factures) {
+            if (facture.getLignes() != null) {
+                for (LigneService ligne : facture.getLignes()) {
+                    ligne.setFacture(null);
+                    ligneRepository.save(ligne);
+                }
+            }
+            factureRepository.delete(facture);
+        }
+        factureRepository.flush();
+        genererPourDemande(demandeId, nouveauMode);
+        auditService.log(AuditActions.UPDATE, "FACTURE", "Facture", null, modeActuel, nouveauMode);
+    }
+
+    /**
      * Actualise les montants après ajout/modification/retrait d'une ligne.
      * Bloqué dès que la demande a quitté EN_ATTENTE ou qu'une facture est validée.
      */
@@ -320,17 +358,37 @@ public class FactureService {
     @Transactional
     public void detacherAvantRetraitLigne(LigneService ligne) {
         Facture facture = ligne.getFacture();
-        if (facture == null) {
-            return;
-        }
-        if (!FACTURE_PROFORMA.equals(facture.getStatut())) {
+        if (facture != null && !FACTURE_PROFORMA.equals(facture.getStatut())) {
             throw new BusinessException(
                     "La facture " + facture.getReferenceFacture() + " est déjà validée : retrait impossible");
         }
-        if (MODE_PAR_SERVICE.equals(facture.getModeFacturation())) {
+        // Les lignes figées de la proforma portent une FK vers ligne_service :
+        // elles doivent disparaître avant la suppression de la ligne.
+        nettoyerLignesProforma(ligne);
+        if (facture != null && MODE_PAR_SERVICE.equals(facture.getModeFacturation())) {
             ligne.setFacture(null);
             factureRepository.delete(facture);
         }
+    }
+
+    /** Supprime les lignes figées qui référencent la ligne de service retirée. */
+    private void nettoyerLignesProforma(LigneService ligne) {
+        Integer demandeId = ligne.getDemande() != null ? ligne.getDemande().getId() : null;
+        if (demandeId == null || ligne.getId() == null) {
+            return;
+        }
+        for (Facture facture : factureRepository.findByDemandeId(demandeId)) {
+            if (facture.getLignesProforma() == null) {
+                continue;
+            }
+            boolean retire = facture.getLignesProforma().removeIf(ligneFigee ->
+                    ligne.getId().equals(ligneFigee.getLigneService() != null
+                            ? ligneFigee.getLigneService().getId() : null));
+            if (retire) {
+                factureRepository.save(facture);
+            }
+        }
+        factureRepository.flush();
     }
 
     // ------------------------------------------------------------------
@@ -498,9 +556,9 @@ public class FactureService {
         generale = factureValideeRepository.save(generale);
         String note = "Facture mensuelle de " + moisLabel + " créée : "
                 + generale.getReferenceFactureValidee()
-                + " — facture " + generale.getReferenceFactureValidee()
-                + ", mois " + moisLabel + ", proforma " + proforma.getReferenceFacture()
-                + ", demande " + demande.getReferenceDemande()
+                // + " — facture " + generale.getReferenceFactureValidee()
+                // + ", mois " + moisLabel + ", proforma " + proforma.getReferenceFacture()
+                // + ", demande " + demande.getReferenceDemande()
                 + (inclusionsNote.isEmpty() ? "" : " + " + inclusionsNote.size() + " élément(s) inclus : "
                         + String.join(" ; ", inclusionsNote))
                 + (commentaire != null && !commentaire.isBlank() ? " — " + commentaire.trim() : "");
@@ -587,10 +645,11 @@ public class FactureService {
         child = factureValideeRepository.save(child);
         String note = "Facture du mois " + moisLabel + " "
                 + child.getReferenceFactureValidee()
-                + " — mois " + moisLabel + " — facture " + child.getReferenceFactureValidee()
-                + " — facture générale " + generale.getReferenceFactureValidee()
-                + ", proforma " + proforma.getReferenceFacture()
-                + ", demande " + demande.getReferenceDemande()
+                // + " — mois " + moisLabel 
+                // + " — facture " + child.getReferenceFactureValidee()
+                // + " — facture générale " + generale.getReferenceFactureValidee()
+                // + ", proforma " + proforma.getReferenceFacture()
+                // + ", demande " + demande.getReferenceDemande()
                 + (inclusionsNote.isEmpty() ? "" : " + " + inclusionsNote.size() + " élément(s) inclus : "
                         + String.join(" ; ", inclusionsNote))
                 + (commentaire != null && !commentaire.isBlank() ? " — " + commentaire.trim() : "");
@@ -832,8 +891,17 @@ public class FactureService {
      */
     @Transactional
     public FactureValidee creerFactureValideePourDebours(LigneService ligne, BigDecimal montant) {
+        return creerFactureValideePourDebours(ligne, montant, null);
+    }
+
+    /** Variante avec date de validation saisie (défaut : date du jour si {@code null}). */
+    @Transactional
+    public FactureValidee creerFactureValideePourDebours(LigneService ligne, BigDecimal montant,
+                                                         java.time.LocalDate dateValidation) {
         Utilisateur validateur = currentUtilisateur();
-        LocalDateTime valideLe = LocalDateTime.now();
+        LocalDateTime valideLe = dateValidation != null
+                ? dateValidation.atStartOfDay()
+                : LocalDateTime.now();
         com.cabex.backend.facture.entity.FactureValidee generale = null;
         if (ligne.getDemande() != null) {
             boolean modeUnique = factureRepository
@@ -1423,6 +1491,13 @@ public class FactureService {
     @Transactional
     public FactureResponse valider(Integer factureId, String commentaire, BigDecimal montantValide,
                                     List<com.cabex.backend.facture.dto.ValiderFactureLigneRequest> lignesValidees) {
+        return valider(factureId, commentaire, montantValide, lignesValidees, null);
+    }
+
+    @Transactional
+    public FactureResponse valider(Integer factureId, String commentaire, BigDecimal montantValide,
+                                    List<com.cabex.backend.facture.dto.ValiderFactureLigneRequest> lignesValidees,
+                                    LocalDate dateValidation) {
         Facture facture = getFacture(factureId);
         if (!FACTURE_PROFORMA.equals(facture.getStatut())) {
             throw new BusinessException(
@@ -1527,7 +1602,9 @@ public class FactureService {
         facture.setStatut(FACTURE_VALIDEE);
         factureRepository.save(facture);
 
-        LocalDateTime valideLe = LocalDateTime.now();
+        LocalDateTime valideLe = dateValidation != null
+                ? dateValidation.atStartOfDay()
+                : LocalDateTime.now();
         com.cabex.backend.facture.entity.FactureValidee validee =
                 com.cabex.backend.facture.entity.FactureValidee.builder()
                         .referenceFactureValidee(genererReferenceValidee(valideLe.getYear()))

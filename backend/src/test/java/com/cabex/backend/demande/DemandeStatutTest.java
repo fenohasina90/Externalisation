@@ -26,6 +26,7 @@ import com.cabex.backend.utilisateur.repository.UtilisateurRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -110,6 +111,18 @@ class DemandeStatutTest {
         var reponse = service.changeStatut(17, new ChangeStatutRequest("ANNULEE", null));
 
         assertNotNull(reponse);
+    }
+
+    @Test
+    void evenementHistoriqueGardeLeStatutCourant() {
+        statutDemande(17, "EN_COURS");
+
+        service.ajouterEvenementHistorique(17, "Paiement PAY-2026-00001 de 100000 Ar enregistré");
+
+        ArgumentCaptor<HistoriqueDemande> historique = ArgumentCaptor.forClass(HistoriqueDemande.class);
+        verify(historiqueRepository).save(historique.capture());
+        assertEquals("EN_COURS", historique.getValue().getStatut().getStatut());
+        assertTrue(historique.getValue().getCommentaire().contains("Paiement PAY-2026-00001"));
     }
 
     @Test

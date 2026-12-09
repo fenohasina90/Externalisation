@@ -133,26 +133,90 @@ class ClientMailNotifierTest {
     }
 
     @Test
-    void factureValideeEnvoieUniquementLaFactureConcernee() {
+    @SuppressWarnings("unchecked")
+    void factureValideeEnvoieLaFactureEtLaFacturationDuClient() {
         DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
         FactureValidee facture = FactureValidee.builder().id(55)
                 .referenceFactureValidee("00001EXT/TNR/2026").demande(demande).build();
         when(factureValideeRepository.findById(55)).thenReturn(Optional.of(facture));
-        byte[] pdf = "facture".getBytes(StandardCharsets.UTF_8);
-        when(documentService.factureValideeDocument(55)).thenReturn(pdf);
+        byte[] pdfFacture = "facture".getBytes(StandardCharsets.UTF_8);
+        byte[] pdfFacturation = "facturation".getBytes(StandardCharsets.UTF_8);
+        when(documentService.factureValideeDocument(55)).thenReturn(pdfFacture);
+        when(documentService.facturationClientPdf(1, null, null, "desc", null))
+                .thenReturn(pdfFacturation);
         when(mailService.envoyerDocumentsClient(
                 anyString(), anyString(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerFactureValidee(55);
 
+        ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
                 eq("societe@cabex.mg"),
                 eq("responsable@cabex.mg"),
                 contains("00001EXT/TNR/2026"),
-                anyString(),
-                argThat(pieces -> pieces.size() == 1
-                        && pieces.get(0).nomFichier().contains("00001EXT-TNR-2026")));
+                argThat(corps -> corps.contains("l'ensemble de votre facturation")),
+                pieces.capture());
+        assertEquals(2, pieces.getValue().size());
+        assertEquals("facture-00001EXT-TNR-2026.pdf", pieces.getValue().get(0).nomFichier());
+        assertArrayEquals(pdfFacture, pieces.getValue().get(0).contenu());
+        assertEquals("facturation-client-1.pdf", pieces.getValue().get(1).nomFichier());
+        assertArrayEquals(pdfFacturation, pieces.getValue().get(1).contenu());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void factureMensuelleEnvoieAussiLaFacturationDuClient() {
+        DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
+        FactureValidee mensuelle = FactureValidee.builder().id(56)
+                .referenceFactureValidee("00002ABO-TNR/2026")
+                .mois(LocalDate.of(2026, 11, 1))
+                .factureGenerale(FactureValidee.builder().id(55).build())
+                .demande(demande).build();
+        when(factureValideeRepository.findById(56)).thenReturn(Optional.of(mensuelle));
+        when(documentService.factureValideeDocument(56))
+                .thenReturn("mensuelle".getBytes(StandardCharsets.UTF_8));
+        when(documentService.facturationClientPdf(1, null, null, "desc", null))
+                .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), anyString(), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.envoyerFactureValidee(56);
+
+        ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
+        verify(mailService).envoyerDocumentsClient(
+                eq("societe@cabex.mg"), eq("responsable@cabex.mg"),
+                contains("00002ABO-TNR/2026"), anyString(), pieces.capture());
+        assertEquals(2, pieces.getValue().size());
+        assertTrue(pieces.getValue().get(0).nomFichier().contains("00002ABO-TNR-2026"));
+        assertEquals("facturation-client-1.pdf", pieces.getValue().get(1).nomFichier());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void demandeSansSocieteEnvoieUniquementLaFacture() {
+        DemandeService demande = DemandeService.builder().id(10)
+                .referenceDemande("DEM-01012026EXT00001")
+                .clientResponsable(ClientResponsable.builder().id(2).nomClient("Andry")
+                        .email("responsable@cabex.mg").build())
+                .build();
+        FactureValidee facture = FactureValidee.builder().id(55)
+                .referenceFactureValidee("00001EXT/TNR/2026").demande(demande).build();
+        when(factureValideeRepository.findById(55)).thenReturn(Optional.of(facture));
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.envoyerFactureValidee(55);
+
+        ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
+        verify(mailService).envoyerDocumentsClient(
+                eq("responsable@cabex.mg"), isNull(), anyString(), anyString(), pieces.capture());
+        assertEquals(1, pieces.getValue().size());
+        verify(documentService, never()).facturationClientPdf(any(), any(), any(), any(), any());
     }
 
     @Test

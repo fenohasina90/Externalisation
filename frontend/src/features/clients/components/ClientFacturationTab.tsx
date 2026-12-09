@@ -130,6 +130,10 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
         f.referenceFactureValidee ?? '',
         f.referenceDemande ?? '',
         ...f.paiements.map((p) => p.referencePaiement ?? ''),
+        ...f.paiements.map((p) => p.referenceVirement ?? ''),
+        ...f.paiements.map((p) => p.numeroCheque ?? ''),
+        ...f.paiements.map((p) => p.banque ?? ''),
+        ...f.paiements.map((p) => p.commentaire ?? ''),
         ...(f.objets ?? []).map((o) => o.libelle ?? ''),
       ].join(' ').toLowerCase()
       return hay.includes(termeLocal)
@@ -508,10 +512,24 @@ function LigneReglement({ paiement, nomClient }: { paiement: PaiementFacturation
       <td className="text-secondary">
         {paiement.referencePaiement}
         {estVirement && paiement.referenceVirement && (
-          <span className="facture-sousligne">Rép. virement {paiement.referenceVirement}</span>
+          <span className="facture-sousligne facture-sousligne-forte">
+            Réf. virement : {paiement.referenceVirement}
+          </span>
+        )}
+        {estVirement && paiement.banque && (
+          <span className="facture-sousligne facture-sousligne-forte">
+            Banque : {paiement.banque}
+          </span>
         )}
         {!estVirement && paiement.numeroCheque && (
-          <span className="facture-sousligne">Chèque n° {paiement.numeroCheque} — {paiement.banque ?? '—'}</span>
+          <span className="facture-sousligne facture-sousligne-forte">
+            Chèque n° {paiement.numeroCheque}
+          </span>
+        )}
+        {!estVirement && paiement.banque && (
+          <span className="facture-sousligne facture-sousligne-forte">
+            Banque : {paiement.banque}
+          </span>
         )}
       </td>
       <td><span className="pill reglement">● Règlement</span></td>

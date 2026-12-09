@@ -15,6 +15,7 @@ import com.lowagie.text.Element;
 import com.lowagie.text.Font;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
+import com.lowagie.text.Rectangle;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 
@@ -37,7 +38,9 @@ final class PdfRecapitulatif {
     }
 
     private static void ecrire(Document doc, DemandeService demande, List<DomaineService> domaines) {
-        PdfStyleFacture st = new PdfStyleFacture(1f);
+        // Polices légèrement réduites pour gagner en lisibilité et en place ;
+        // les espacements conservent l'échelle confort d'origine.
+        PdfStyleFacture st = new PdfStyleFacture(1f, 0.86f);
         PdfComposants.enteteDocument(doc, st, "FICHE", "RÉCAPITULATIVE D'EXTERNALISATION");
         bandeauReferences(doc, demande, st);
         cartesSociete(doc, demande, st);
@@ -102,7 +105,11 @@ final class PdfRecapitulatif {
         PdfPCell entreprise = PdfComposants.faCarte(st, "Entreprise", new String[][]{
                 {"Société", PdfFormats.valeur(societe != null ? societe.getNomSociete() : null)},
                 {"Activités", PdfFormats.valeur(societe != null ? societe.getActivite() : null)},
-                {"Adresse", PdfFormats.valeur(societe != null ? societe.getAdresse() : null)}
+                {"Adresse", PdfFormats.valeur(societe != null ? societe.getAdresse() : null)},
+                {"NIF / STAT / RCS", societe != null
+                        ? PdfFormats.valeur(societe.getNif()) + " / " + PdfFormats.valeur(societe.getStat())
+                            + " / " + PdfFormats.valeur(societe.getRcs())
+                        : "- / - / -"}
         });
         PdfPCell contact = PdfComposants.faCarte(st, "Responsable & contact", new String[][]{
                 {"Responsable", PdfFormats.valeur(demande.getClientResponsable() != null
@@ -228,9 +235,26 @@ final class PdfRecapitulatif {
             int index = 0;
             for (LigneService ligne : lignes) {
                 boolean zebra = index++ % 2 == 1;
-                PdfComposants.faCorps(services, st, new Phrase(
-                        PdfFormats.valeur(libelleLigne(ligne)), st.tdGras),
-                        Element.ALIGN_LEFT, zebra);
+                Paragraph service = new Paragraph();
+                // Nom du service en évidence ; description nettement plus petite.
+                service.add(new Chunk(PdfFormats.valeur(libelleLigne(ligne)),
+                        PdfTheme.font(st.tdGras.getSize() * 1.12f, Font.BOLD, PdfTheme.TEXTE)));
+                String description = ligne.getService() != null
+                        ? ligne.getService().getDescription() : null;
+                Paragraph detail = PdfDescription.rendre(description, st, 0.82f);
+                if (!detail.isEmpty()) {
+                    service.add(new Chunk("\n", st.petit));
+                    service.add(detail);
+                }
+                PdfPCell celluleService = PdfComposants.faCellule(
+                        st, service, Element.ALIGN_LEFT);
+                celluleService.setBorder(Rectangle.BOTTOM);
+                celluleService.setBorderColor(PdfTheme.GRIS_BORDURE);
+                celluleService.setBorderWidth(0.5f);
+                if (zebra) {
+                    celluleService.setBackgroundColor(PdfTheme.ZEBRA);
+                }
+                services.addCell(celluleService);
                 PdfComposants.faCorps(services, st, new Phrase(typeService(ligne), st.td),
                         Element.ALIGN_CENTER, zebra);
             }

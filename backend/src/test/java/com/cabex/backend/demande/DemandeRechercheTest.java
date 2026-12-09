@@ -10,6 +10,12 @@ import com.cabex.backend.service.entity.DomaineService;
 import com.cabex.backend.service.entity.Service;
 import com.cabex.backend.service.repository.DomaineServiceRepository;
 import com.cabex.backend.service.repository.ServiceRepository;
+import com.cabex.backend.facture.entity.FactureValidee;
+import com.cabex.backend.facture.repository.FactureValideeRepository;
+import com.cabex.backend.paiement.entity.ModePaiement;
+import com.cabex.backend.paiement.entity.Paiement;
+import com.cabex.backend.paiement.repository.ModePaiementRepository;
+import com.cabex.backend.paiement.repository.PaiementRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -43,6 +49,12 @@ class DemandeRechercheTest {
     private SocieteRepository societeRepository;
     @Autowired
     private DomaineServiceRepository domaineRepository;
+    @Autowired
+    private PaiementRepository paiementRepository;
+    @Autowired
+    private FactureValideeRepository factureValideeRepository;
+    @Autowired
+    private ModePaiementRepository modePaiementRepository;
 
     private static final LocalDate AUJOURDHUI = LocalDate.of(2026, 10, 20);
     private static final LocalDateTime DEADLINE_PD = AUJOURDHUI.minusDays(5).atTime(LocalTime.MAX);
@@ -77,6 +89,64 @@ class DemandeRechercheTest {
 
         assertEquals(1, page.getTotalElements());
         assertEquals("DEM-2026-00017", page.getContent().get(0).getReferenceDemande());
+    }
+
+    @Test
+    void filtreParDateDeDemandeMemeSansDatesDeService() {
+        DemandeService dansLaPeriode = demandeRepository.save(DemandeService.builder()
+                .referenceDemande("DEM-2026-10001")
+                .dateDemande(LocalDate.of(2026, 10, 10)).actif(true).build());
+        DemandeService horsPeriode = demandeRepository.save(DemandeService.builder()
+                .referenceDemande("DEM-2026-10002")
+                .dateDemande(LocalDate.of(2026, 11, 5)).actif(true).build());
+        // Ligne sans dates de service : elle ne doit pas exclure la demande du filtre.
+        ligneRepository.save(LigneService.builder().demande(dansLaPeriode)
+                .tarif(new BigDecimal("1000")).build());
+
+        var page = demandeRepository.rechercher(
+                null, null, null, null, null,
+                LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31),
+                null, null, null, null,
+                AUJOURDHUI, DEADLINE_PD, DEADLINE_ABO, Pageable.unpaged());
+
+        assertEquals(1, page.getTotalElements());
+        assertEquals("DEM-2026-10001", page.getContent().get(0).getReferenceDemande());
+        assertNotEquals(horsPeriode.getId(), page.getContent().get(0).getId());
+    }
+
+    @Test
+    void filtreDemandesParDateDePaiement() {
+        DemandeService payee = demandeRepository.save(DemandeService.builder()
+                .referenceDemande("DEM-2026-20001")
+                .dateDemande(LocalDate.of(2026, 9, 1)).actif(true).build());
+        DemandeService sansPaiementActif = demandeRepository.save(DemandeService.builder()
+                .referenceDemande("DEM-2026-20002")
+                .dateDemande(LocalDate.of(2026, 9, 2)).actif(true).build());
+        ModePaiement mode = modePaiementRepository.save(ModePaiement.builder()
+                .code("ESP").libelle("Espèces").actif(true).build());
+        FactureValidee fv1 = factureValideeRepository.save(FactureValidee.builder()
+                .referenceFactureValidee("00001EXT/TNR/2026-1")
+                .demande(payee).montant(new BigDecimal("1000")).build());
+        FactureValidee fv2 = factureValideeRepository.save(FactureValidee.builder()
+                .referenceFactureValidee("00002EXT/TNR/2026-2")
+                .demande(sansPaiementActif).montant(new BigDecimal("2000")).build());
+        paiementRepository.save(Paiement.builder().referencePaiement("PAY-2026-20001")
+                .demande(payee).factureValidee(fv1).modePaiement(mode)
+                .datePaiement(LocalDate.of(2026, 10, 15))
+                .montantPaye(new BigDecimal("1000")).actif(true).build());
+        paiementRepository.save(Paiement.builder().referencePaiement("PAY-2026-20002")
+                .demande(sansPaiementActif).factureValidee(fv2).modePaiement(mode)
+                .datePaiement(LocalDate.of(2026, 10, 16))
+                .montantPaye(new BigDecimal("2000")).actif(false).build());
+
+        var page = demandeRepository.rechercher(
+                null, null, null, null, null, null, null,
+                LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31),
+                null, null, null, null,
+                AUJOURDHUI, DEADLINE_PD, DEADLINE_ABO, Pageable.unpaged());
+
+        assertEquals(1, page.getTotalElements());
+        assertEquals("DEM-2026-20001", page.getContent().get(0).getReferenceDemande());
     }
 
     @Test

@@ -132,7 +132,7 @@ class DemandeDeboursTest {
         var reponse = demandeService.create(requeteDebours("Divers + timbres", 1));
 
         assertNotNull(reponse.referenceDemande());
-        // Format documenté : DEM-JJ-MM-AAAA-EXT-XXXXX (date de la demande 01/09/2026).
+        // Format documenté : DEM-DDMMYYYYEXTXXXXX (date de la demande 01/09/2026).
         assertEquals("DEM-01092026EXT00001", reponse.referenceDemande());
         verify(ligneRepository).save(argThat(l ->
                 "DEBOURS".equals(l.getCategorie()) && "Divers + timbres".equals(l.getDesignationDebours())));
@@ -206,6 +206,21 @@ class DemandeDeboursTest {
                 .montant(montant).build();
         lenient().when(factureValideeRepo2.findById(id)).thenReturn(Optional.of(fv));
         return fv;
+    }
+
+    @Test
+    void validerMontantDeboursUtiliseLaDateSaisie() {
+        ligneDebours(5, "EN_ATTENTE", null);
+        lenient().when(ligneRepoLigne.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(paiementRepo2.sommePayeeParFactureValidee(1)).thenReturn(BigDecimal.ZERO);
+
+        ligneService.validerMontantDebours(5, new ValiderMontantDeboursRequest(
+                new BigDecimal("500000"), LocalDate.of(2025, 12, 31)));
+
+        verify(factureService2).creerFactureValideePourDebours(
+                any(), eq(new BigDecimal("500000")), eq(LocalDate.of(2025, 12, 31)));
+        verify(historiqueDemandeRepo2).save(argThat(h ->
+                h.getCommentaire() != null && h.getCommentaire().contains("2025-12-31")));
     }
 
     @Test

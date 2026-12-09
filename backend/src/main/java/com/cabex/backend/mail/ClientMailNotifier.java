@@ -152,7 +152,12 @@ public class ClientMailNotifier {
                 pieces));
     }
 
-    /** Envoie uniquement la facture validée sur laquelle l'utilisateur a cliqué. */
+    /**
+     * Envoie la facture validée sur laquelle l'utilisateur a cliqué (facture
+     * générale ou facture mensuelle d'un abonnement), avec le PDF complet de
+     * la facturation du client tel qu'il est consultable dans l'onglet
+     * « Facturation » de sa fiche.
+     */
     @Transactional(readOnly = true)
     public void envoyerFactureValidee(Integer factureValideeId) {
         FactureValidee facture = factureValideeRepository.findById(factureValideeId)
@@ -165,18 +170,32 @@ public class ClientMailNotifier {
         Destinataires destinataires = destinataires(demande);
         String reference = facture.getReferenceFactureValidee();
 
+        List<PieceJointeEmail> pieces = new ArrayList<>();
+        pieces.add(new PieceJointeEmail(
+                "facture-" + MailService.nomFichier(reference) + ".pdf",
+                documentService.factureValideeDocument(factureValideeId)));
+
+        Integer societeId = demande.getSociete() != null ? demande.getSociete().getId() : null;
+        boolean facturationJointe = societeId != null;
+        if (facturationJointe) {
+            pieces.add(new PieceJointeEmail(
+                    "facturation-client-" + societeId + ".pdf",
+                    documentService.facturationClientPdf(societeId, null, null, "desc", null)));
+        }
+
         String corps = "<p>Bonjour,</p>"
                 + "<p>Vous trouverez en pièce jointe la facture <strong>" + reference
                 + "</strong> de votre demande " + demande.getReferenceDemande() + ".</p>"
+                + (facturationJointe
+                    ? "<p>Vous trouverez également le PDF de l'ensemble de votre facturation CABEX.</p>"
+                    : "")
                 + "<p>Cordialement,<br/>L'équipe CABEX</p>";
         verifierEnvoi(mailService.envoyerDocumentsClient(
                 destinataires.principal(),
                 destinataires.copie(),
                 "Facture " + reference + " — CABEX",
                 corps,
-                List.of(new PieceJointeEmail(
-                        "facture-" + MailService.nomFichier(reference) + ".pdf",
-                        documentService.factureValideeDocument(factureValideeId)))));
+                pieces));
     }
 
     /**

@@ -37,7 +37,8 @@ class SocieteControllerTest {
 
     private SocieteResponse societe() {
         return new SocieteResponse(1, "Atlas Conseil", "Services financiers",
-                "+261 34 12 345 67", "contact@atlas-conseil.mg", null, null, null, null, null,
+                "+261 34 12 345 67", "contact@atlas-conseil.mg", null, null,
+                null, null, null, null, null, null,
                 true, false, "Amina Neme", 15, null);
     }
 

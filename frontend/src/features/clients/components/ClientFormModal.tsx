@@ -30,6 +30,9 @@ const emptyForm = {
   email: '',
   fb: '',
   adresse: '',
+  nif: '',
+  stat: '',
+  rcs: '',
   dateCreation: '',
   nombrePersonnel: '',
   chiffreAffaireMensuel: '',
@@ -58,6 +61,9 @@ function formulaireInitial(
     email: client.email ?? '',
     fb: client.fb ?? '',
     adresse: client.adresse ?? '',
+    nif: client.nif ?? '',
+    stat: client.stat ?? '',
+    rcs: client.rcs ?? '',
     dateCreation: client.dateCreation ?? '',
     nombrePersonnel:
       client.nombrePersonnel === null || client.nombrePersonnel === undefined
@@ -73,8 +79,8 @@ function formulaireInitial(
 /**
  * Modale Ajouter / Modifier un client en deux étapes (FormEtapes) :
  * 1. informations générales (nom, activité, domaine, responsable, contact, email),
- * 2. détails de la société (facebook, adresse, date de création, personnel,
- *    chiffre d'affaires mensuel — tous facultatifs).
+ * 2. détails de la société (facebook, adresse, NIF, STAT, RCS, date de création,
+ *    personnel, chiffre d'affaires mensuel — tous facultatifs).
  */
 export function ClientFormModal({ open, client, responsableActuel, onClose, onSave }: Props) {
   const [form, setForm] = useState<FormState>(emptyForm)
@@ -169,6 +175,9 @@ export function ClientFormModal({ open, client, responsableActuel, onClose, onSa
           email: form.email.trim() || null,
           fb: form.fb.trim() || null,
           adresse: form.adresse.trim() || null,
+          nif: form.nif.trim() || null,
+          stat: form.stat.trim() || null,
+          rcs: form.rcs.trim() || null,
           dateCreation: form.dateCreation || null,
           nombrePersonnel: form.nombrePersonnel ? Number(form.nombrePersonnel) : null,
           chiffreAffaireMensuel: form.chiffreAffaireMensuel
@@ -300,6 +309,39 @@ export function ClientFormModal({ open, client, responsableActuel, onClose, onSa
                       value={form.adresse}
                       onChange={handleChange}
                       placeholder="Adresse du siège ou des bureaux"
+                    />
+                  </label>
+
+                  <label className="field">
+                    NIF
+                    <input
+                      name="nif"
+                      value={form.nif}
+                      onChange={handleChange}
+                      maxLength={50}
+                      placeholder="Numéro d'identification fiscale"
+                    />
+                  </label>
+
+                  <label className="field">
+                    STAT
+                    <input
+                      name="stat"
+                      value={form.stat}
+                      onChange={handleChange}
+                      maxLength={50}
+                      placeholder="Numéro statistique"
+                    />
+                  </label>
+
+                  <label className="field form-grid__full">
+                    RCS
+                    <input
+                      name="rcs"
+                      value={form.rcs}
+                      onChange={handleChange}
+                      maxLength={50}
+                      placeholder="Registre du commerce et des sociétés"
                     />
                   </label>
 

@@ -1,3 +1,4 @@
+import { RichTextView } from '@/components/ui'
 import { libelleTypeService, type Service } from '../types'
 
 interface Props {
@@ -31,7 +32,7 @@ export function ServiceDetailDrawer({ service, onClose, onEdit, onArchive }: Pro
 
         <div>
           <p className="drawer__label">Description</p>
-          <p className="drawer__text">{service.description ?? '—'}</p>
+          <RichTextView html={service.description} className="drawer__text" />
         </div>
 
         <div className="drawer__row">

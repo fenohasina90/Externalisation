@@ -104,6 +104,24 @@ class PaiementDeboursTest {
     }
 
     @Test
+    void virementSansBanqueEstRefuse() {
+        LigneService l = debours(5, "NON_PAYEE", new BigDecimal("500000"));
+        factureValidee(1, l, new BigDecimal("500000"));
+        when(modeRepository.findById(1)).thenReturn(Optional.of(
+                ModePaiement.builder().id(1).code("VIREMENT").libelle("Virement bancaire").build()));
+        when(ligneRepository.findByDemandeId(17)).thenReturn(List.of(l));
+
+        CreatePaiementRequest demande = new CreatePaiementRequest(
+                17, 1, 1, LocalDate.of(2026, 9, 10), new BigDecimal("100000"),
+                "VIR-2026-1004", null, null, null, null);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.create(demande));
+        assertTrue(ex.getMessage().contains("banque"));
+        verify(paiementRepository, never()).save(any());
+    }
+
+    @Test
     void paiementDeboursPartielOk() {
         LigneService l = debours(5, "NON_PAYEE", new BigDecimal("500000"));
         FactureValidee fv = factureValidee(1, l, new BigDecimal("500000"));
@@ -116,6 +134,8 @@ class PaiementDeboursTest {
 
         assertNotNull(reponse);
         verify(ligneServiceService).actualiserStatutApresPaiement(any());
+        verify(demandeGestionService).ajouterEvenementHistorique(eq(17),
+                argThat(c -> c.contains("Paiement") && c.contains("200000") && c.contains("enregistré")));
     }
 
     @Test

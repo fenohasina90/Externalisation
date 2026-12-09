@@ -385,7 +385,8 @@ final class PdfRecuPaiement {
     private static String banquePour(Paiement paiement) {
         String mode = paiement.getModePaiement() != null
                 ? paiement.getModePaiement().getCode() : null;
-        return mode != null && mode.equalsIgnoreCase("CHEQUE")
+        return mode != null
+                && (mode.equalsIgnoreCase("CHEQUE") || mode.equalsIgnoreCase("VIREMENT"))
                 ? PdfFormats.valeur(paiement.getBanque()) : "—";
     }
 

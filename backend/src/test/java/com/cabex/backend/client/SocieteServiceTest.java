@@ -19,6 +19,7 @@ import com.cabex.backend.service.repository.DomaineServiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -99,9 +100,31 @@ class SocieteServiceTest {
 
         var ex = assertThrows(DuplicateResourceException.class,
                 () -> societeService.create(new CreateSocieteRequest(
-                        "Atlas Conseil", null, null, null, null, null, null, null, null)));
+                        "Atlas Conseil", null, null, null, null, null,
+                        null, null, null, null, null, null)));
         assertEquals(ErrorMessages.referenceDejaUtilisee("Atlas Conseil"), ex.getMessage());
         verify(societeRepository, never()).save(any());
+    }
+
+    @Test
+    void createEnregistreLesIdentifiantsFiscaux() {
+        when(societeRepository.existsByNomSociete("Atlas Conseil")).thenReturn(false);
+        when(societeRepository.save(any(Societe.class))).thenAnswer(invocation -> {
+            Societe s = invocation.getArgument(0);
+            s.setId(5);
+            return s;
+        });
+
+        societeService.create(new CreateSocieteRequest(
+                "Atlas Conseil", null, null, null, null, "Antananarivo",
+                "6001199978", "71102 11 2013 0 02016", "2014A01518",
+                null, null, null));
+
+        ArgumentCaptor<Societe> captor = ArgumentCaptor.forClass(Societe.class);
+        verify(societeRepository).save(captor.capture());
+        assertEquals("6001199978", captor.getValue().getNif());
+        assertEquals("71102 11 2013 0 02016", captor.getValue().getStat());
+        assertEquals("2014A01518", captor.getValue().getRcs());
     }
 
     @Test

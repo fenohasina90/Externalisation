@@ -145,4 +145,43 @@ class RecuPaiementPdfTest {
             throw new IllegalStateException("Lecture du PDF généré impossible", e);
         }
     }
+
+    @Test
+    void recuVirementAfficheBanqueEtReference() {
+        DemandeService demande = DemandeService.builder().id(17)
+                .referenceDemande("DEM-2026-00017").build();
+        FactureValidee fv = FactureValidee.builder().id(1)
+                .referenceFactureValidee("00001/EXT/TNR/2026")
+                .demande(demande).montant(new BigDecimal("1000000")).build();
+        Paiement paiement = Paiement.builder().id(1).referencePaiement("PAY-2026-00100")
+                .demande(demande).factureValidee(fv)
+                .modePaiement(ModePaiement.builder().id(1).code("VIREMENT")
+                        .libelle("Virement bancaire").actif(true).build())
+                .datePaiement(LocalDate.of(2026, 11, 20))
+                .montantPaye(new BigDecimal("1000000"))
+                .referenceVirement("VIR-2026-1004")
+                .banque("BNI MADAGASCAR")
+                .build();
+
+        byte[] pdf = new PdfGenerator(configurationService).recuPaiement(paiement);
+
+        try (com.lowagie.text.pdf.PdfReader lecteur =
+                     new com.lowagie.text.pdf.PdfReader(pdf)) {
+            StringBuilder sb = new StringBuilder();
+            for (int page = 1; page <= lecteur.getNumberOfPages(); page++) {
+                sb.append(new com.lowagie.text.pdf.parser.PdfTextExtractor(lecteur)
+                        .getTextFromPage(page));
+            }
+            String texte = sb.toString()
+                    .replace('\u00A0', ' ')
+                    .replace('\u202F', ' ')
+                    .replace('\u2009', ' ')
+                    .replaceAll("\s+", " ");
+            assertTrue(texte.contains("BANQUE") || texte.contains("Banque"));
+            assertTrue(texte.contains("BNI MADAGASCAR"), "nom de la banque du virement");
+            assertTrue(texte.contains("VIR-2026-1004"), "référence du virement");
+        } catch (Exception e) {
+            throw new IllegalStateException("Lecture du PDF généré impossible", e);
+        }
+    }
 }

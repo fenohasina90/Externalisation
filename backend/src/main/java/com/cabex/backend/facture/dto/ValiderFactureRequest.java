@@ -3,6 +3,7 @@ package com.cabex.backend.facture.dto;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 public record ValiderFactureRequest(
@@ -14,6 +15,8 @@ public record ValiderFactureRequest(
          * Prend la priorité sur {@link #montant}.
          */
         @Size(max = 100, message = "Trop de lignes à valider")
-        List<ValiderFactureLigneRequest> lignes
+        List<ValiderFactureLigneRequest> lignes,
+        /** Date de validation saisie par l'utilisateur (AAAA-MM-JJ). Défaut : date du jour. */
+        LocalDate dateValidation
 ) {
 }

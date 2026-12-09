@@ -260,6 +260,13 @@ public class PaiementGestionService {
             paiement = paiementRepository.save(paiement);
         }
 
+        // Tracer l'encaissement dans l'historique de la demande, avec le statut
+        // courant (inchangé) : la clôture éventuelle ci-dessous ajoutera son propre
+        // événement TERMINEE après celui-ci.
+        demandeGestionService.ajouterEvenementHistorique(demande.getId(),
+                "Paiement " + paiement.getReferencePaiement() + " de "
+                        + paiement.getMontantPaye() + " Ar enregistré");
+
         // Mettre à jour le statut des lignes liées (la facture peut couvrir
         // plusieurs lignes d'une même société).
         for (LigneService ligneLiee : lignePourFacturesValidees(factureValidee, demande)) {
@@ -448,10 +455,15 @@ public class PaiementGestionService {
 
     private void validerReferencesMode(ModePaiement mode, String referenceVirement,
                                        String banque, String numeroCheque) {
-        if (MODE_VIREMENT.equalsIgnoreCase(mode.getCode())
-                && (referenceVirement == null || referenceVirement.isBlank())) {
-            throw new BusinessException(
-                    "La référence du virement est obligatoire pour un paiement par virement");
+        if (MODE_VIREMENT.equalsIgnoreCase(mode.getCode())) {
+            if (referenceVirement == null || referenceVirement.isBlank()) {
+                throw new BusinessException(
+                        "La référence du virement est obligatoire pour un paiement par virement");
+            }
+            if (banque == null || banque.isBlank()) {
+                throw new BusinessException(
+                        "La banque est obligatoire pour un paiement par virement");
+            }
         }
         if (MODE_CHEQUE.equalsIgnoreCase(mode.getCode())) {
             if (banque == null || banque.isBlank()) {

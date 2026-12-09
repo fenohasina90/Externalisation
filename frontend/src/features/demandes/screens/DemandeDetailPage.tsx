@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Can } from '@/components/shared/Can'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { MonthPicker, Spinner } from '@/components/ui'
+import { CollapsibleCard, MonthPicker, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { http } from '@/api/http'
 import { messageErreur } from '@/constants/messages'
@@ -14,12 +14,12 @@ import { commerciauxApi } from '@/features/commerciaux/services/commerciaux.serv
 import { servicesApi } from '@/features/services/services/services.service'
 import { ServiceFormModal } from '@/features/services/components/ServiceFormModal'
 import { PiecesJointes } from '@/features/documents'
-import { getLibelleTypePrestation } from '../constants/labels'
+import { classeSituationPaiement, getLibelleSituationPaiement, getLibelleTypePrestation } from '../constants/labels'
 import { ChangerStatutModal, DemandeStepper, DossierEntrepriseDetail,
   DossierTransactionImmobiliereDetail, FactureApercuModal, StatutDemandePill } from '../components'
 import type { FactureApercu } from '../components'
 import type { Demande, Facture, FactureValidee, InclusionDisponible, HistoriqueDemande, HistoriqueLigne,
-  LigneService, StatutDemande } from '../types'
+  LigneService, SituationFinanciere, SituationPaiement, StatutDemande } from '../types'
 import { dossierVersFormulaire, type Dossier } from '../types/dossier'
 import type { DossierTransactionImmobiliere } from '../types/dossierTransaction'
 import {
@@ -61,6 +61,12 @@ const LIBELLES_LIGNE: Record<string, string> = {
 function libelleLigne(ligne: LigneService): string {
   if (ligne.categorie === 'DEBOURS') return ligne.designationDebours ?? 'Débours'
   return ligne.libelleLigne ?? ligne.nomService ?? '—'
+}
+
+/** Date du jour au format AAAA-MM-JJ (heure locale, pas UTC). */
+function dateDuJour(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function LignePill({ statut }: { statut: string | null }) {
@@ -119,6 +125,7 @@ export function DemandeDetailPage() {
   }
 
   const modifiable = demande.statutActuel === 'EN_ATTENTE'
+  const proformaValidee = (factures ?? []).some((f) => f.statut === 'VALIDEE')
   const progression =
     (demande.montantTotal ?? 0) === 0
       ? 0
@@ -244,11 +251,11 @@ export function DemandeDetailPage() {
           <button type="button" className="btn-ghost" onClick={() => void telechargerRecapitulatif()}>
             Récapitulatif PDF
           </button>
-          {modifiable && (
+          {modifiable && !proformaValidee && (
             <Can permission="DEMANDE_UPDATE">
-              <button type="button" className="btn-ghost" onClick={() => setEditOpen(true)}>
+              <Link to={`/demandes/${encodeURIComponent(demande.referenceDemande)}/modifier`} className="btn-ghost">
                 Modifier
-              </button>
+              </Link>
             </Can>
           )}
           <Can permission="DEMANDE_STATUS_UPDATE">
@@ -338,7 +345,6 @@ export function DemandeDetailPage() {
       {onglet === 'services' && (
         <ServicesTab
           demande={demande}
-          factures={factures ?? []}
           onChange={() => {
             toutRecharger()
           }}
@@ -386,7 +392,7 @@ export function DemandeDetailPage() {
       )}
 
       {onglet === 'historique' && (
-        <section className="card">
+        <section className="card historique-card">
           <div className="table-scroll-container no-global-scroll">
             <div className="table-wrap">
               <table className="table">
@@ -487,6 +493,8 @@ function FacturesTab({
   const [validationEnCours, setValidationEnCours] = useState(false)
   /** Tarif saisi par ligne service (défaut = tarif proforma). */
   const [tarifsModifies, setTarifsModifies] = useState<Record<number, number | ''>>({})
+  /** Date de validation saisie manuellement (par défaut : aujourd'hui). */
+  const [dateValidation, setDateValidation] = useState(dateDuJour)
   const [apercu, setApercu] = useState<FactureApercu | null>(null)
   const navigate = useNavigate()
   const { data: facturesValidees, reload: reloadValidees } = useApi<FactureValidee[]>(
@@ -522,6 +530,10 @@ function FacturesTab({
     .reduce((s, l) => s + tarifEffectif(l), 0)
 
   const handleValiderTout = async () => {
+    if (!dateValidation) {
+      onErreur('La date de validation est obligatoire.')
+      return
+    }
     setConfirmValidation(false)
     setValidationEnCours(true)
     try {
@@ -530,7 +542,7 @@ function FacturesTab({
           ligneServiceId: l.ligneServiceId,
           montant: tarifEffectif(l),
         }))
-        await facturesApi.valider(f.id, null, null, lignes)
+        await facturesApi.valider(f.id, null, null, lignes, dateValidation)
       }
       onMessage(
         proformas.length === 1
@@ -538,6 +550,7 @@ function FacturesTab({
           : `${proformas.length} factures validées.`,
       )
       setTarifsModifies({})
+      setDateValidation(dateDuJour())
       onChange()
     } catch (err) {
       onErreur(err instanceof Error ? err.message : 'Échec de la validation')
@@ -548,10 +561,7 @@ function FacturesTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <section className="card card-pad">
-        <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700 }}>
-          Aperçu d&apos;ensemble des factures
-        </h3>
+      <CollapsibleCard titre="Aperçu d'ensemble des factures" id="apercu-factures">
         {factures.length === 0 && (
           <p className="section-note">Aucune facture générée pour cette demande.</p>
         )}
@@ -635,18 +645,13 @@ function FacturesTab({
             </div>
           </Can>
         )}
-      </section>
+      </CollapsibleCard>
 
       {/* Factures validées — externalisation (GENERALE) et débours */}
-      <section className="card card-pad">
-        <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 700 }}>
-          Factures validées
-        </h3>
+      <CollapsibleCard titre="Factures validées" id="factures-validees">
         {validees.length === 0 && (
           <p className="section-note" style={{ margin: 0 }}>
-            Aucune facture validée sur cette demande pour l&apos;instant. La proforma
-            se valide ci-dessus ; une facture débours est créée automatiquement à la
-            validation de son montant (onglet Services).
+            Aucune facture validée sur cette demande pour l&apos;instant.
           </p>
         )}
         {validees.length > 0 && (
@@ -692,9 +697,9 @@ function FacturesTab({
                                 <div className="fw-600">
                                   {l.nomService && l.nomService !== l.designation ? l.nomService : l.designation}
                                 </div>
-                                {l.nomService && l.nomService !== l.designation && (
+                                {/* {l.nomService && l.nomService !== l.designation && (
                                   <span className="text-secondary" style={{ fontSize: 11 }}>{l.designation}</span>
-                                )}
+                                )} */}
                               </div>
                             ))}
                           </div>
@@ -758,7 +763,7 @@ function FacturesTab({
             </table>
           </div>
         )}
-      </section>
+      </CollapsibleCard>
 
       {factures.map((f) => (
         <section key={f.id} className="card card-pad">
@@ -810,9 +815,18 @@ function FacturesTab({
         details={
           proformas.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12, maxHeight: 360, overflowY: 'auto' }}>
+              <label className="field" style={{ margin: 0 }}>
+                Date de validation <span className="required">*</span>
+                <input
+                  type="date"
+                  value={dateValidation}
+                  onChange={(e) => setDateValidation(e.target.value)}
+                  required
+                />
+                
+              </label>
               <p className="section-note" style={{ margin: 0, fontSize: 12 }}>
-                Ajustez chaque montant validé (défaut = tarif proforma). Le tarif du service passe
-                à cette valeur ; la valeur dans le proforma ne change pas.
+                Ajustez chaque montant validé.
               </p>
               {proformas.map((f) => {
                 const totalF = f.lignes.reduce((s, l) => s + tarifEffectif(l), 0)
@@ -881,6 +895,7 @@ function FacturesTab({
         onAnnuler={() => {
           setConfirmValidation(false)
           setTarifsModifies({})
+          setDateValidation(dateDuJour())
         }}
         onConfirmer={() => void handleValiderTout()}
       />
@@ -893,28 +908,17 @@ function FacturesTab({
 }
 function ServicesTab({
   demande,
-  factures,
   onChange,
   onErreur,
   onMessage,
   onVoirFacturesMensuelles,
 }: {
   demande: Demande
-  factures: Facture[]
   onChange: () => void
   onErreur: (message: string | null) => void
   onMessage: (message: string | null) => void
   onVoirFacturesMensuelles?: () => void
 }) {
-  const modifiable = demande.statutActuel === 'EN_ATTENTE'
-  const statutFacture = new Map(factures.map((f) => [f.id, f.statut]))
-  /** Ligne figée : facture validée (ni modification, ni retrait, ni plan à refaire). */
-  const fige = (ligne: LigneService): boolean => {
-    if (ligne.factureId === null) return false
-    return statutFacture.get(ligne.factureId) !== 'PROFORMA'
-  }
-  const toutFige = (demande.lignes ?? []).length > 0
-    && (demande.lignes ?? []).every((l) => fige(l))
   const { data: facturesValidees } = useApi<FactureValidee[]>(
     () => (demande?.id ? facturesValideesApi.list(demande.id).catch(() => []) : Promise.resolve([])),
     [demande?.id],
@@ -952,17 +956,17 @@ function ServicesTab({
         reste: f.resteAPayer,
       }))
   const [edition, setEdition] = useState<LigneService | null>(null)
-  const contientTypeSolo = (demande.lignes ?? []).some((l) =>
-    estTypeServiceSolo(l.typeService),
-  )
   const [retrait, setRetrait] = useState<LigneService | null>(null)
   const [traitement, setTraitement] = useState(false)
 
-  const handleValiderDebours = async (montant: number) => {
+  const handleValiderDebours = async (montant: number, dateValidation: string) => {
     if (!validationDebours) return
     setTraitement(true)
     try {
-      await lignesApi.validerMontantDebours(demande.id, validationDebours.id, { montantDebours: montant })
+      await lignesApi.validerMontantDebours(demande.id, validationDebours.id, {
+        montantDebours: montant,
+        dateValidation,
+      })
       setValidationDebours(null)
       onMessage('Montant du débours validé.')
       onChange()
@@ -1039,24 +1043,11 @@ function ServicesTab({
           key={ligne.id}
           demandeId={demande.id}
           ligne={ligne}
-          modifiable={ligne.categorie === 'DEBOURS' ? ligne.statut === 'EN_ATTENTE' : modifiable && !fige(ligne)}
-          onEdit={() => setEdition(ligne)}
-          onRemove={() => setRetrait(ligne)}
           onValiderDebours={() => setValidationDebours(ligne)}
           onAnnulerDebours={() => setAnnulationDebours(ligne)}
           onTerminerAbonnement={() => setTerminaisonAbo(ligne)}
         />
       ))}
-      {modifiable && !toutFige && !contientTypeSolo && (
-        <Can permission="DEMANDE_UPDATE">
-          <div>
-            <button type="button" className="btn-ghost" onClick={() => setAjoutOuvert(true)}>
-              + Ajouter une ligne
-            </button>
-          </div>
-        </Can>
-      )}
-
       <LigneFormModal
         open={ajoutOuvert || edition !== null}
         ligne={edition}
@@ -1166,7 +1157,7 @@ function ServicesTab({
       <ValiderMontantDeboursModal
         ligne={validationDebours}
         onClose={() => setValidationDebours(null)}
-        onConfirm={(montant) => void handleValiderDebours(montant)}
+        onConfirm={(montant, dateValidation) => void handleValiderDebours(montant, dateValidation)}
         onErreur={onErreur}
       />
 
@@ -1188,18 +1179,12 @@ function ServicesTab({
 function LigneCard({
   demandeId,
   ligne,
-  modifiable,
-  onEdit,
-  onRemove,
   onValiderDebours,
   onAnnulerDebours,
   onTerminerAbonnement,
 }: {
   demandeId: number
   ligne: LigneService
-  modifiable: boolean
-  onEdit: () => void
-  onRemove: () => void
   onValiderDebours: () => void
   onAnnulerDebours: () => void
   onTerminerAbonnement: () => void
@@ -1305,25 +1290,13 @@ function LigneCard({
       {estPrestationOuAbonnement && (
         <p className="section-note">
           {ligne.typePrestation === 'PRESTATION'
-            ? 'Prestation : paiement direct après validation de la facture, sans échéance ni plan de paiement.'
-            : 'Abonnement mensuel : paiement lié à la facture validée, sans échéance ni plan de paiement.'}
+            ? 'Prestation.'
+            : 'Abonnement mensuel.'}
         </p>
       )}
 
       {voirHistorique && <LigneHistorique demandeId={demandeId} ligneId={ligne.id} />}
 
-      {modifiable && (
-        <Can permission="DEMANDE_UPDATE">
-          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <button type="button" className="btn-ghost" onClick={onEdit}>
-              Modifier
-            </button>
-            <button type="button" className="btn-ghost" onClick={onRemove}>
-              Retirer
-            </button>
-          </div>
-        </Can>
-      )}
     </section>
   )
 }
@@ -1421,8 +1394,12 @@ function LigneFormModal({
 
   if (!open) return null
 
-  const handleSaveService = async (payload: { nomService: string }) => {
-    const cree = await servicesApi.create({ nomService: payload.nomService, typeService: 'STANDARD' })
+  const handleSaveService = async (payload: { nomService: string; description?: string | null }) => {
+    const cree = await servicesApi.create({
+      nomService: payload.nomService,
+      typeService: 'STANDARD',
+      description: payload.description ?? null,
+    })
     reloadServices()
     setServiceId(cree.id)
     setServiceModalOpen(false)
@@ -1646,7 +1623,7 @@ function LigneFormModal({
         open={serviceModalOpen}
         service={null}
         onClose={() => setServiceModalOpen(false)}
-        onSave={(payload) => handleSaveService(payload as { nomService: string })}
+        onSave={(payload) => handleSaveService(payload as { nomService: string; description?: string | null })}
       />
     </div>
   )
@@ -1660,10 +1637,11 @@ function ValiderMontantDeboursModal({
 }: {
   ligne: LigneService | null
   onClose: () => void
-  onConfirm: (montant: number) => void
+  onConfirm: (montant: number, dateValidation: string) => void
   onErreur: (message: string | null) => void
 }) {
   const [montant, setMontant] = useState('')
+  const [dateValidation, setDateValidation] = useState(() => dateDuJour())
   const [erreur, setErreur] = useState<string | null>(null)
 
   const cle = ligne ? `valider-${ligne.id}` : 'ferme'
@@ -1672,6 +1650,7 @@ function ValiderMontantDeboursModal({
     setCleVue(cle)
     if (ligne) {
       setMontant('')
+      setDateValidation(dateDuJour())
       setErreur(null)
     }
   }
@@ -1684,8 +1663,12 @@ function ValiderMontantDeboursModal({
       setErreur('Le montant doit être supérieur à 0')
       return
     }
+    if (!dateValidation) {
+      setErreur('La date de validation est obligatoire')
+      return
+    }
     if (erreur) setErreur(null)
-    onConfirm(valeur)
+    onConfirm(valeur, dateValidation)
     // onErreur used by parent for API failures
     void onErreur
   }
@@ -1703,6 +1686,16 @@ function ValiderMontantDeboursModal({
           <label className="field">
             Montant du débours (MGA) <span className="required">*</span>
             <input type="number" min={0} value={montant} onChange={(e) => setMontant(e.target.value)} placeholder="Ex. 500000" />
+          </label>
+          <label className="field">
+            Date de validation <span className="required">*</span>
+            <input
+              type="date"
+              value={dateValidation}
+              onChange={(e) => setDateValidation(e.target.value)}
+              required
+            />
+            <span className="form-help">Par défaut la date du jour ; modifiable pour une validation rétroactive.</span>
           </label>
           <footer className="modal-footer">
             <button type="button" className="btn-ghost" onClick={onClose}>Annuler</button>
@@ -1801,11 +1794,18 @@ function DossierTransactionTab({ demande }: { demande: Demande }) {
   )
 }
 
-/** Vue globale des paiements de la demande (§7.2) : totaux + regroupement par service. */
+/** Vue globale des paiements : situation calculée côté backend à partir des factures validées. */
 function PaiementsTab({ demande }: { demande: Demande }) {
-  const lignes = demande.lignes ?? []
-  const totalPaye = lignes.reduce((s, l) => s + l.montantPaye, 0)
-  const solde = lignes.every((l) => l.resteAPayer <= 0) && lignes.length > 0
+  const { data: situation, loading } = useApi<SituationFinanciere | null>(
+    () => demandesApi.situationFinanciere(demande.id).catch(() => null),
+    [demande.id],
+  )
+
+  if (loading || !situation) {
+    return <Spinner label="Chargement de la situation financière…" />
+  }
+
+  const services = situation.services ?? []
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <section className="card card-pad">
@@ -1814,54 +1814,68 @@ function PaiementsTab({ demande }: { demande: Demande }) {
         </h3>
         <div className="info-grid">
           <div className="info-item">
-            <span>Montant total</span>
-            <b>{formatMontantMGA(demande.montantTotal)}</b>
+            <span>Montant facturé</span>
+            <b>{formatMontantMGA(situation.montantFacture)}</b>
           </div>
           <div className="info-item">
             <span>Total payé</span>
-            <b>{formatMontantMGA(totalPaye)}</b>
+            <b>{formatMontantMGA(situation.montantPaye)}</b>
           </div>
           <div className="info-item">
             <span>Reste à payer</span>
-            <b>{formatMontantMGA(demande.resteAPayer)}</b>
+            <b>{formatMontantMGA(situation.resteAPayer)}</b>
           </div>
           <div className="info-item">
             <span>Services concernés</span>
-            <b>{lignes.length}</b>
+            <b>{services.length}</b>
           </div>
           <div className="info-item">
-            <span>Statut financier</span>
+            <span>Situation financière</span>
             <b>
-              <span className={solde ? 'pill ok' : totalPaye > 0 ? 'pill warning' : 'pill wt'}>
-                ● {lignes.length === 0 ? '—' : solde ? 'Soldé' : totalPaye > 0 ? 'Partiel' : 'En attente'}
+              <span className={classeSituationPaiement(situation.situation as SituationPaiement)}>
+                ● {getLibelleSituationPaiement(situation.situation)}
               </span>
             </b>
           </div>
         </div>
       </section>
 
-      {lignes.map((l) => (
-        <section key={l.id} className="card card-pad">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong>{libelleLigne(l)}</strong>
-            <LignePill statut={l.statut} />
-          </div>
-          <div className="info-grid" style={{ marginTop: 8 }}>
-            <div className="info-item">
-              <span>{l.categorie === 'DEBOURS' ? 'Montant validé' : 'Tarif'}</span>
-              <b>{formatMontantMGA(l.tarif ?? l.montantDebours ?? 0)}</b>
-            </div>
-            <div className="info-item">
-              <span>Payé</span>
-              <b>{formatMontantMGA(l.montantPaye)}</b>
-            </div>
-            <div className="info-item">
-              <span>Reste</span>
-              <b>{formatMontantMGA(l.resteAPayer)}</b>
-            </div>
-          </div>
-        </section>
-      ))}
+      <section className="card card-pad">
+        <h3 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 700 }}>Suivi par service</h3>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Montant facturé</th>
+                <th>Payé</th>
+                <th>Reste</th>
+                <th>Situation de paiement</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.length === 0 ? (
+                <tr><td colSpan={5} className="text-muted">Aucun service à régler.</td></tr>
+              ) : services.map((s, index) => (
+                <tr key={s.ligneServiceId ?? `unique-${index}`}>
+                  <td className="cell-strong">
+                    {s.libelle}
+                    <div className="cell-hint">{s.statutLigne ?? '—'}</div>
+                  </td>
+                  <td className="cell-number">{formatMontantMGA(s.montantFacture)}</td>
+                  <td className="cell-number">{formatMontantMGA(s.montantPaye)}</td>
+                  <td className="cell-number">{formatMontantMGA(s.resteAPayer)}</td>
+                  <td>
+                    <span className={classeSituationPaiement(s.situation as SituationPaiement)}>
+                      ● {getLibelleSituationPaiement(s.situation)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   )
 }
@@ -2026,6 +2040,17 @@ function FacturesAbonnementSection({
   const [telechargement, setTelechargement] = useState<number | null>(null)
   const [apercu, setApercu] = useState<FactureApercu | null>(null)
   const [lignesOuvertes, setLignesOuvertes] = useState<Set<number>>(new Set())
+  /** Services dont le bloc de factures mensuelles est replié (ouvert par défaut). */
+  const [servicesRepliees, setServicesRepliees] = useState<Set<number>>(new Set())
+
+  function toggleServiceReplie(ligneId: number): void {
+    setServicesRepliees((prev) => {
+      const next = new Set(prev)
+      if (next.has(ligneId)) next.delete(ligneId)
+      else next.add(ligneId)
+      return next
+    })
+  }
 
   function toggleLignesOuvertes(id: number): void {
     setLignesOuvertes((prev) => {
@@ -2152,8 +2177,7 @@ function FacturesAbonnementSection({
       <section className="card card-pad">
         <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 700 }}>Factures mensuelles</h3>
         <p className="section-note" style={{ margin: 0 }}>
-          Aucun abonnement mensuel dans cette demande. Les lignes d&apos;abonnement sont
-          créées depuis l&apos;onglet Services (type de prestation « Abonnement mensuel »).
+          Aucun abonnement mensuel dans cette demande.
         </p>
       </section>
     )
@@ -2164,13 +2188,7 @@ function FacturesAbonnementSection({
       <h3 style={{ margin: '0 0 8px', fontSize: 17, fontWeight: 700 }}>
         Factures mensuelles — Abonnement
       </h3>
-      <p className="section-note" style={{ marginBottom: 12 }}>
-        Créez la facture du mois avant chaque paiement : elle reprend le mois facturé, la date
-        d&apos;émission et la référence de la facture proforma. Vous pouvez y reprendre des
-        prestations / débours impayés du même client.
-        Un abonnement terminé n&apos;accepte plus de nouvelle facture du mois ; ses factures
-        restent consultables ici.
-      </p>
+      
 
       {/* KPI — suivi des encaissements */}
       <div className="info-grid" style={{ marginBottom: 12 }}>
@@ -2207,6 +2225,7 @@ function FacturesAbonnementSection({
         const restant = enfants.filter((f) => f.resteAPayer > 0)
         const actif = ligne.statut === 'EN_COURS' || ligne.statut === 'PARTIEL'
         const etat = abonnementMessageLigne(ligne)
+        const replie = servicesRepliees.has(ligne.id)
         return (
           <div key={ligne.id}
             style={{ borderTop: '1px solid var(--border, #e5e7eb)', padding: '12px 0' }}>
@@ -2230,27 +2249,48 @@ function FacturesAbonnementSection({
                     : `${enfants.length} facture(s) du mois · ${restant.length} à régler`}
                 </div>
               </div>
-              {actif && (
-                <Can permission="FACTURE_ABONNEMENT_CREATE">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {enfants.length > 0 && (
                   <button
                     type="button"
-                    className="btn-primary"
-                    disabled={creationEnCours === ligne.id}
-                    onClick={() => {
-                      setErreurDialog(null)
-                      setDateEmission(new Date().toISOString().slice(0, 10))
-                      setMoisActuel(new Date().toISOString().slice(0, 7))
-                      setSelectionInclusions(new Set())
-                      reloadInclusions()
-                      setCible(ligne)
-                    }}
+                    className={`btn-expand${replie ? '' : ' btn-expand--ouvert'}`}
+                    onClick={() => toggleServiceReplie(ligne.id)}
+                    aria-expanded={!replie}
+                    aria-controls={`mensuelles-service-${ligne.id}`}
+                    aria-label={`${replie ? 'Déplier' : 'Replier'} les factures mensuelles de ${ligne.nomService ?? 'cet abonnement'}`}
+                    title={`${replie ? 'Déplier' : 'Replier'} les factures du mois`}
                   >
-                    Créer la facture du mois
+                    <svg className="btn-expand__icone" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.8"
+                        strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <span className="btn-expand__libelle">{replie ? 'Déplier' : 'Replier'}</span>
+                    <span className="btn-expand__count">{enfants.length}</span>
                   </button>
-                </Can>
-              )}
+                )}
+                {actif && (
+                  <Can permission="FACTURE_ABONNEMENT_CREATE">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={creationEnCours === ligne.id}
+                      onClick={() => {
+                        setErreurDialog(null)
+                        setDateEmission(new Date().toISOString().slice(0, 10))
+                        setMoisActuel(new Date().toISOString().slice(0, 7))
+                        setSelectionInclusions(new Set())
+                        reloadInclusions()
+                        setCible(ligne)
+                      }}
+                    >
+                      Créer la facture du mois
+                    </button>
+                  </Can>
+                )}
+              </div>
             </div>
             {enfants.length > 0 && (
+              <div id={`mensuelles-service-${ligne.id}`} hidden={replie}>
               <div className="table-scroll-container no-global-scroll" style={{ marginTop: 8 }}>
                 <div className="table-wrap">
                   <table className="table">
@@ -2428,6 +2468,7 @@ function FacturesAbonnementSection({
                     </tbody>
                   </table>
                 </div>
+              </div>
               </div>
             )}
           </div>

@@ -9,6 +9,9 @@ export interface Societe {
   email: string | null
   fb: string | null
   adresse: string | null
+  nif: string | null
+  stat: string | null
+  rcs: string | null
   dateCreation: string | null
   nombrePersonnel: number | null
   chiffreAffaireMensuel: number | null
@@ -28,6 +31,9 @@ export interface CreateSocietePayload {
   email?: string | null
   fb?: string | null
   adresse?: string | null
+  nif?: string | null
+  stat?: string | null
+  rcs?: string | null
   /** Date de création de la société au format AAAA-MM-JJ. */
   dateCreation?: string | null
   nombrePersonnel?: number | null

@@ -133,7 +133,8 @@ public class FactureController {
                 id,
                 request != null ? request.commentaire() : null,
                 request != null ? request.montant() : null,
-                request != null ? request.lignes() : null));
+                request != null ? request.lignes() : null,
+                request != null ? request.dateValidation() : null));
     }
 
     @PostMapping("/factures/{id}/envoyer-email")

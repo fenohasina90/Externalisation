@@ -30,6 +30,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -104,20 +105,23 @@ public class RapportService {
             Integer cle = d.getSociete() != null ? d.getSociete().getId() : null;
             parClient.computeIfAbsent(cle, k -> new ArrayList<>()).add(d);
         }
-        Map<Integer, BigDecimal> montantParClient = new LinkedHashMap<>();
-        for (Object[] o : factureValideeRepository
-                .sommeMontantFacturesParClient(f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId())) {
-            montantParClient.put(o[0] != null ? (Integer) o[0] : null, toBigDecimal(o[3]));
+        // Base unique, identique à la fiche « Facturation » du client : montants des
+        // factures validées et paiements rattachés à ces mêmes factures.
+        Map<Integer, BigDecimal[]> montantsParClient = new LinkedHashMap<>();
+        for (Object[] o : factureValideeRepository.montantsParClientRapport(
+                f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId(),
+                f.commercialId(), f.statut())) {
+            Integer cle = o[0] != null ? (Integer) o[0] : null;
+            montantsParClient.put(cle, new BigDecimal[]{
+                    toBigDecimal(o[1]), toBigDecimal(o[2])});
         }
         return parClient.entrySet().stream().map(e -> {
             Integer clientId = e.getKey();
             List<DemandeService> list = e.getValue();
-            BigDecimal total = montantParClient.getOrDefault(clientId, BigDecimal.ZERO);
-            BigDecimal paye = clientId == null
-                    ? list.stream()
-                            .map(d -> toBigDecimal(paiementRepository.sommePayeeParDemande(d.getId())))
-                            .reduce(BigDecimal.ZERO, BigDecimal::add)
-                    : fin(f, clientId);
+            BigDecimal[] montants = montantsParClient.getOrDefault(clientId,
+                    new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            BigDecimal total = montants[0];
+            BigDecimal paye = montants[1];
             String nom = clientId == null
                     ? "Création d'entreprise (sans société)"
                     : list.get(0).getSociete().getNomSociete();
@@ -141,19 +145,33 @@ public class RapportService {
                 parService.computeIfAbsent(l.getService().getId(), k -> new ArrayList<>()).add(l);
             }
         }
-        Map<Integer, BigDecimal> montantParService = new LinkedHashMap<>();
-        for (Object[] o : factureValideeRepository
-                .sommeMontantFacturesParService(f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId())) {
-            montantParService.put((Integer) o[0], toBigDecimal(o[3]));
+        // Base identique au tableau de bord : factures validées (lignes figées ou
+        // repli proforma) + ligne « Débours » avec son montant validé.
+        Map<Integer, BigDecimal[]> agregats = new LinkedHashMap<>();
+        Map<Integer, String> noms = new LinkedHashMap<>();
+        for (Object[] o : factureValideeRepository.sommeServiceFacturesValidees(
+                f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId())) {
+            Integer serviceId = ((Number) o[0]).intValue();
+            noms.put(serviceId, (String) o[1]);
+            agregats.put(serviceId, new BigDecimal[]{
+                    toBigDecimal(o[3]), BigDecimal.valueOf(((Number) o[2]).longValue())});
         }
-        return parService.entrySet().stream().map(e -> {
-            Integer serviceId = e.getKey();
-            List<LigneService> list = e.getValue();
-            BigDecimal revenu = montantParService.getOrDefault(serviceId, BigDecimal.ZERO);
+        parService.forEach((serviceId, lignes) ->
+                noms.putIfAbsent(serviceId, lignes.get(0).getService().getNomService()));
+
+        java.util.Set<Integer> identifiants = new LinkedHashSet<>(parService.keySet());
+        identifiants.addAll(agregats.keySet());
+        return identifiants.stream().map(serviceId -> {
+            List<LigneService> lignes = parService.get(serviceId);
+            BigDecimal[] aggregate = agregats.get(serviceId);
+            BigDecimal revenu = aggregate != null ? aggregate[0] : BigDecimal.ZERO;
+            long nombreDemandes = lignes != null
+                    ? lignes.stream().map(l -> l.getDemande().getId()).distinct().count()
+                    : aggregate != null ? aggregate[1].longValue() : 0L;
             return new RapportServiceLigne(serviceId,
-                    list.get(0).getService().getNomService(),
+                    noms.getOrDefault(serviceId, serviceId == 0 ? "Débours" : "Service " + serviceId),
                     null,
-                    (int) list.stream().map(l -> l.getDemande().getId()).distinct().count(),
+                    (int) nombreDemandes,
                     revenu);
         }).sorted(Comparator.comparing(RapportServiceLigne::revenu).reversed()).toList();
     }
@@ -343,10 +361,6 @@ public class RapportService {
 
         private BigDecimal fin(RapportFilter f) {
         return paiementRepository.sommePayeeFacturesPayables(f.dateDebut(), f.dateFin(), f.clientId(), f.serviceId());
-    }
-
-    private BigDecimal fin(RapportFilter f, Integer clientId) {
-        return paiementRepository.sommePayeeFacturesPayables(f.dateDebut(), f.dateFin(), clientId, f.serviceId());
     }
 
     private DemandeResponse toDemandeResponse(DemandeService d) {

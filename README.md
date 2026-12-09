@@ -7,7 +7,7 @@ rapports, journal d'audit et sauvegardes de la base MySQL.
 > **État du projet (novembre 2026)** : le module « plans de paiement / échéances » a été
 > supprimé. Les paiements sont désormais rattachés à une **facture validée**. Le schéma consolidé
 > contient **28 tables** et **67 permissions** (4 rôles : SUPER_ADMIN, ADMIN, ACCUEIL, ECONOMAT),
-> et le backend est couvert par **294 tests automatisés**.
+> et le backend est couvert par **330 tests automatisés**.
 >
 > La réinitialisation de mot de passe envoie désormais le mot de passe temporaire **directement à
 > l'utilisateur par e-mail** (Gmail SMTP) : les actions « approuver » / « refuser » côté
@@ -435,7 +435,7 @@ partager cette clé.
 | `DB_USERNAME` | Non | `root` | Utilisateur MySQL |
 | `DB_PASSWORD` | Non | vide | Mot de passe MySQL |
 | `JPA_DDL_AUTO` | Non | `validate` | `validate` en production ; `update` réservé au développement local |
-| `CORS_ALLOWED_ORIGINS` | Non | `http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173` | Origines autorisées, séparées par des virgules |
+| `CORS_ALLOWED_ORIGINS` | Non | `http://localhost:3020,http://localhost:5173,http://127.0.0.1:5173` | Origines autorisées, séparées par des virgules |
 | `SERVER_PORT` | Non | `8080` | Port HTTP du backend |
 | `BACKUP_DIR` | Non | `./data/backups` | Dossier des archives de sauvegarde, relatif au répertoire de lancement |
 | `BACKUP_RETENTION_DAYS` | Non | `14` | Durée de rétention des archives |

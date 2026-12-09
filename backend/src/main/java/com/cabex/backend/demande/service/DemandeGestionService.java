@@ -112,10 +112,22 @@ public class DemandeGestionService {
         this.configurationService = configurationService;
     }
 
+    public Page<DemandeResponse> getAll(String recherche, Integer societeId, Integer serviceId,
+                                        Integer commercialId, String statut,
+                                        LocalDate dateDebut, LocalDate dateFin,
+                                        Boolean actif, String situation,
+                                        String categorie, String typePrestation,
+                                        Pageable pageable) {
+        return getAll(recherche, societeId, serviceId, commercialId, statut,
+                dateDebut, dateFin, null, null,
+                actif, situation, categorie, typePrestation, pageable);
+    }
+
     @Transactional(readOnly = true)
     public Page<DemandeResponse> getAll(String recherche, Integer societeId, Integer serviceId,
                                         Integer commercialId, String statut,
                                         LocalDate dateDebut, LocalDate dateFin,
+                                        LocalDate datePaiementDebut, LocalDate datePaiementFin,
                                         Boolean actif, String situation,
                                         String categorie, String typePrestation,
                                         Pageable pageable) {
@@ -136,8 +148,9 @@ public class DemandeGestionService {
                 aujourdhui.minusDays(aboJours).atTime(java.time.LocalTime.MAX);
 
         Page<DemandeService> page = demandeRepository.rechercher(recherche, societeId, serviceId,
-                commercialId, statut, dateDebut, dateFin, actif, situation,
-                categorie, typePrestation,
+                commercialId, statut, dateDebut, dateFin,
+                datePaiementDebut, datePaiementFin,
+                actif, situation, categorie, typePrestation,
                 aujourdhui, deadlinePrestationDebours, deadlineAbonnement, tri);
 
         List<DemandeService> demandes = page.getContent();
@@ -361,7 +374,7 @@ public class DemandeGestionService {
         demande = demandeRepository.save(demande);
 
         enviereHistorique(demande, STATUT_EN_ATTENTE,
-                "Demande créée" + (request.commentaire() != null ? " : " + request.commentaire() : null));
+                "Demande créée" + (request.commentaire() != null ? " : " + request.commentaire() : ""));
 
         for (CreateLigneRequest ligne : lignesDemandees) {
             String categorie = LigneServiceService.normaliserCategorie(ligne.categorie());
@@ -434,22 +447,53 @@ public class DemandeGestionService {
             throw new BusinessException(
                     "La demande ne peut être modifiée que quand elle est EN_ATTENTE");
         }
+        var factures = factureService.listerParDemande(id);
+        if (factures.stream().anyMatch(f -> f.statut() != null && !"PROFORMA".equals(f.statut()))) {
+            throw new BusinessException(
+                    "Une facture proforma est déjà validée : la demande n'est plus modifiable");
+        }
 
-        demande.setCommentaire(request.commentaire());
-
-        if (request.commercialId() != null) {
-            Commercial commercial = commercialRepository.findById(request.commercialId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            ErrorMessages.introuvable("Commercial", request.commercialId())));
+        java.util.List<String> changements = new java.util.ArrayList<>();
+        Integer ancienResponsable = demande.getClientResponsable() != null
+                ? demande.getClientResponsable().getId() : null;
+        if (!java.util.Objects.equals(ancienResponsable, request.clientResponsableId())) {
+            demande.setClientResponsable(
+                    validateResponsable(request.clientResponsableId(), demande.getSociete()));
+            changements.add("responsable client");
+        }
+        Integer ancienCommercial = demande.getCommercial() != null
+                ? demande.getCommercial().getId() : null;
+        if (!java.util.Objects.equals(ancienCommercial, request.commercialId())) {
+            Commercial commercial = request.commercialId() == null ? null
+                    : commercialRepository.findById(request.commercialId())
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    ErrorMessages.introuvable("Commercial", request.commercialId())));
             demande.setCommercial(commercial);
+            changements.add("commercial");
+        }
+        if (!java.util.Objects.equals(demande.getDateDemande(), request.dateDemande())) {
+            demande.setDateDemande(request.dateDemande());
+            changements.add("date de demande");
+        }
+        if (!java.util.Objects.equals(demande.getCommentaire(), request.commentaire())) {
+            demande.setCommentaire(request.commentaire());
+            changements.add("commentaire");
+        }
+        if (request.modeFacturation() != null && !factures.isEmpty()) {
+            String modeActuel = factures.get(0).modeFacturation();
+            if (!request.modeFacturation().equalsIgnoreCase(modeActuel)) {
+                factureService.changerModeFacturation(id, request.modeFacturation());
+                changements.add("mode de facturation : " + modeActuel + " → " + request.modeFacturation());
+            }
         }
 
         demande = demandeRepository.save(demande);
-
-        auditService.log(AuditActions.UPDATE, "DEMANDE", "DemandeService",
-                Long.valueOf(demande.getId()), null,
-                toResponse(demande).referenceDemande());
-
+        if (!changements.isEmpty()) {
+            String resume = "Demande modifiée : " + String.join(", ", changements);
+            enviereHistorique(demande, statutActuel, resume);
+            auditService.log(AuditActions.UPDATE, "DEMANDE", "DemandeService",
+                    Long.valueOf(demande.getId()), "Demande avant modification", resume);
+        }
         return toResponse(demande);
     }
 
@@ -526,6 +570,19 @@ public class DemandeGestionService {
         }
     }
 
+    /**
+     * Ajoute un événement dans l'historique de la demande sans changer son statut :
+     * la dernière entrée reprend le statut courant, seul le commentaire diffère.
+     */
+    @Transactional
+    public void ajouterEvenementHistorique(Integer demandeId, String commentaire) {
+        DemandeService demande = getEntity(demandeId);
+        String statut = statutActuel(demandeId);
+        enviereHistorique(demande,
+                statut != null ? statut : STATUT_EN_ATTENTE,
+                commentaire);
+    }
+
     private void enviereHistorique(DemandeService demande, String statut, String commentaire) {
         StatutDemande statutEntite = statutRepository.findByStatut(statut)
                 .orElseThrow(() -> new BusinessException(ErrorMessages.STATUT_INVALIDE));
@@ -585,9 +642,9 @@ public class DemandeGestionService {
     }
 
     /**
-     * Génère une référence au format DEM-JJ-MM-AAAA-EXT-XXXXX.
+     * Génère une référence au format DEM-DDMMYYYYEXTXXXXX.
      * EXT-XXXXX se réinitialise chaque année (séquence par année).
-     * Exemple : 01/01/2026 → DEM-01-01-2026-EXT-00001.
+     * Exemple : 01/01/2026 → DEM-01012026EXT00001.
      */
     private String genererReference(LocalDate dateDemande) {
         int annee = dateDemande.getYear();
