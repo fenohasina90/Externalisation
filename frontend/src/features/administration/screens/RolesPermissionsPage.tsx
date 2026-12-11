@@ -30,6 +30,7 @@ const MODULES_ORDRE: { code: string; libelle: string }[] = [
   { code: 'RAPPORT', libelle: 'Rapports' },
   { code: 'AUDIT', libelle: 'Audit' },
   { code: 'CONFIGURATION', libelle: 'Configuration' },
+  { code: 'CONTACT', libelle: 'Contacts du personnel' },
 ]
 
 function estStandard(code: string): boolean {

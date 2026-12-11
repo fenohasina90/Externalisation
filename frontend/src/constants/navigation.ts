@@ -44,6 +44,7 @@ const ADMIN_MENU_PERMISSIONS = [
   'AUDIT_VIEW',
   'CONFIG_VIEW',
   'PASSWORD_RESET_MANAGE',
+  'CONTACT_PERSONNEL_VIEW',
   'BACKUP_VIEW',
   'REINITIALISER_DONNEES',
 ] as const
@@ -152,6 +153,11 @@ const administration: NavItem = {
       label: 'Modes de paiement',
       to: '/administration/modes-paiement',
       permission: 'MODE_PAIEMENT_VIEW',
+    },
+    {
+      label: 'Contacts du personnel',
+      to: '/administration/contacts-personnel',
+      permission: 'CONTACT_PERSONNEL_VIEW',
     },
     { label: 'Sauvegardes', to: '/administration/sauvegardes', permission: 'BACKUP_VIEW' },
     {

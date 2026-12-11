@@ -48,6 +48,23 @@ export interface CreateModePaiementPayload {
   libelle: string
 }
 
+export interface ContactPersonnel {
+  id: number
+  nom: string
+  telephone: string | null
+  email: string
+  actif: boolean
+  poste: string | null
+}
+
+export interface CreateContactPersonnelPayload {
+  nom: string
+  telephone?: string | null
+  email: string
+  actif?: boolean
+  poste?: string | null
+}
+
 export interface Permission {
   id: number
   codePermission: string

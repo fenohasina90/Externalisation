@@ -25,6 +25,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   roles: 'Rôles et permissions',
   audit: 'Audit',
   configuration: 'Configuration',
+  'contacts-personnel': 'Contacts du personnel',
   profil: 'Mon profil',
 }
 

@@ -2,3 +2,4 @@ export { useUtilisateursList, type RoleFilter, type StatutUtilisateurFilter } fr
 export { useAuditList } from './useAuditList'
 export { useStatutsList, type StatutConfigFilter } from './useStatutsList'
 export { useModesPaiementList, type ModePaiementFilter } from './useModesPaiementList'
+export { useContactsPersonnelList, type ContactPersonnelFilter } from './useContactsPersonnelList'

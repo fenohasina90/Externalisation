@@ -4,6 +4,7 @@ import { formatDate, formatMontantMGA } from '@/utils/format'
 import { messageErreur } from '@/constants/messages'
 import { telechargerBlob } from '@/utils/telechargement'
 import { Can } from '@/components/shared/Can'
+import { ContactPersonnelSelect } from '@/features/administration'
 import { paiementsApi } from '../services/paiements.service'
 import type { Paiement } from '../types'
 import { ModePill } from './PaiementsTable'
@@ -13,6 +14,7 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [succes, setSucces] = useState<string | null>(null)
   const [envoiEnCours, setEnvoiEnCours] = useState<number | null>(null)
+  const [contactPersonnelId, setContactPersonnelId] = useState<number | null>(null)
 
   if (items.length === 0)
     return <div className="card-pad text-muted">Aucun paiement trouvé.</div>
@@ -32,7 +34,7 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
     setSucces(null)
     setEnvoiEnCours(paiement.id)
     try {
-      const reponse = await paiementsApi.envoyerEmail(paiement.id)
+      const reponse = await paiementsApi.envoyerEmail(paiement.id, contactPersonnelId)
       setSucces(`${paiement.referencePaiement} : ${reponse.message}`)
     } catch (err) {
       setErreur(messageErreur(err))
@@ -57,6 +59,13 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
           </div>
         </div>
       )}
+    <div className="card-pad" style={{ maxWidth: 360 }}>
+      <ContactPersonnelSelect
+        value={contactPersonnelId}
+        onChange={setContactPersonnelId}
+        disabled={envoiEnCours !== null}
+      />
+    </div>
     <table className="table">
       <thead>
         <tr>

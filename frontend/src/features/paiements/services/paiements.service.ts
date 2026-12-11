@@ -39,8 +39,12 @@ export const paiementsApi = {
   },
 
   /** Envoie au client la facture liée et le reçu (montant reçu rappelé dans le mail). */
-  async envoyerEmail(id: number): Promise<{ message: string }> {
-    const { data } = await http.post<{ message: string }>(`/paiements/${id}/envoyer-email`)
+  async envoyerEmail(id: number, contactPersonnelId?: number | null): Promise<{ message: string }> {
+    const { data } = await http.post<{ message: string }>(
+      `/paiements/${id}/envoyer-email`,
+      null,
+      { params: contactPersonnelId ? { contactPersonnelId } : undefined },
+    )
     return data
   },
 

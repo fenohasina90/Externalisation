@@ -83,6 +83,17 @@ const SECTIONS = [
     ),
   },
   {
+    to: '/administration/contacts-personnel',
+    titre: 'Contacts du personnel',
+    description: 'Gérez les contacts du cabinet proposés en copie des e-mails envoyés manuellement.',
+    icone: (
+      <svg className="sv" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3c2 .7 3.5 2.6 3.5 5.2" />
+      </svg>
+    ),
+  },
+  {
     to: '/administration/sauvegardes',
     titre: 'Sauvegardes',
     description: 'Sauvegardez, téléchargez et restaurez la base de données, localement ou chiffrée.',

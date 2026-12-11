@@ -192,8 +192,12 @@ export const facturesApi = {
   },
 
   /** Envoie au responsable client la fiche récapitulative et les proformas en PDF. */
-  async envoyerEmail(id: number): Promise<{ message: string }> {
-    const { data } = await http.post<{ message: string }>(`/factures/${id}/envoyer-email`)
+  async envoyerEmail(id: number, contactPersonnelId?: number | null): Promise<{ message: string }> {
+    const { data } = await http.post<{ message: string }>(
+      `/factures/${id}/envoyer-email`,
+      null,
+      { params: contactPersonnelId ? { contactPersonnelId } : undefined },
+    )
     return data
   },
 
@@ -245,8 +249,12 @@ export const facturesValideesApi = {
   },
 
   /** Envoie au responsable client cette facture validée en PDF. */
-  async envoyerEmail(id: number): Promise<{ message: string }> {
-    const { data } = await http.post<{ message: string }>(`/factures-validees/${id}/envoyer-email`)
+  async envoyerEmail(id: number, contactPersonnelId?: number | null): Promise<{ message: string }> {
+    const { data } = await http.post<{ message: string }>(
+      `/factures-validees/${id}/envoyer-email`,
+      null,
+      { params: contactPersonnelId ? { contactPersonnelId } : undefined },
+    )
     return data
   },
 

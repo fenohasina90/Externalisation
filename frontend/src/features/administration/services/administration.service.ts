@@ -5,6 +5,8 @@ import type {
   ApplicationConfiguration,
   AuditEntry,
   CibleReinitialisation,
+  ContactPersonnel,
+  CreateContactPersonnelPayload,
   CreateModePaiementPayload,
   CreateRolePayload,
   CreateStatutPayload,
@@ -139,6 +141,48 @@ export const modesPaiementApi = {
       actif,
     })
     return data
+  },
+}
+
+export const contactsPersonnelApi = {
+  async list(
+    page: PageQuery,
+    filters: { actif?: boolean; recherche?: string | null } = {},
+  ): Promise<ApiPage<ContactPersonnel>> {
+    const { data } = await http.get<ApiPage<ContactPersonnel>>('/contacts-personnel', {
+      params: buildQuery(
+        { actif: filters.actif, recherche: filters.recherche, sort: 'nom,asc' },
+        page,
+      ),
+    })
+    return data
+  },
+
+  /** Contacts actifs, utilisés pour la sélection des copies d'e-mail. */
+  async listActifs(): Promise<ContactPersonnel[]> {
+    const { data } = await http.get<ContactPersonnel[]>('/contacts-personnel/actifs')
+    return data
+  },
+
+  async create(payload: CreateContactPersonnelPayload): Promise<ContactPersonnel> {
+    const { data } = await http.post<ContactPersonnel>('/contacts-personnel', payload)
+    return data
+  },
+
+  async update(id: number, payload: CreateContactPersonnelPayload): Promise<ContactPersonnel> {
+    const { data } = await http.put<ContactPersonnel>(`/contacts-personnel/${id}`, payload)
+    return data
+  },
+
+  async setActif(id: number, actif: boolean): Promise<ContactPersonnel> {
+    const { data } = await http.patch<ContactPersonnel>(`/contacts-personnel/${id}/activation`, {
+      actif,
+    })
+    return data
+  },
+
+  async remove(id: number): Promise<void> {
+    await http.delete(`/contacts-personnel/${id}`)
   },
 }
 

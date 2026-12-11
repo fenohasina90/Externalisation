@@ -36,9 +36,11 @@ export const MODULES_AUDIT = [
   'CONFIGURATION',
   'DASHBOARD',
   'NOTIFICATION',
+  'CONTACT',
 ]
 
 export const ENTITES_AUDIT = [
+  'ContactPersonnel',
   'Utilisateur',
   'Role',
   'Societe',

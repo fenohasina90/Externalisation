@@ -8,6 +8,7 @@ import {
   AdministrationPage,
   AuditPage,
   ConfigurationPage,
+  ContactsPersonnelPage,
   ModesPaiementPage,
   ReinitialisationsPage,
   RolesPermissionsPage,
@@ -49,7 +50,7 @@ function RedirectEcheanciers() {
   return <Navigate to={`/paiements/suivi/${reference}`} replace />
 }
 
-const ADMIN: string[] = ['USER_VIEW', 'AUDIT_VIEW', 'CONFIG_VIEW', 'PASSWORD_RESET_MANAGE']
+const ADMIN: string[] = ['USER_VIEW', 'AUDIT_VIEW', 'CONFIG_VIEW', 'PASSWORD_RESET_MANAGE', 'CONTACT_PERSONNEL_VIEW']
 const DOCUMENTS: string[] = ['DOCUMENT_DEMANDE_VIEW', 'DOCUMENT_PAIEMENT_VIEW']
 const RAPPORTS: string[] = ['RAPPORT_DEMANDE_VIEW', 'RAPPORT_PAIEMENT_VIEW']
 
@@ -313,6 +314,14 @@ function App() {
             element={
               <RequirePermission permission="REINITIALISER_DONNEES">
                 <ReinitialisationDonneesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/administration/contacts-personnel"
+            element={
+              <RequirePermission permission="CONTACT_PERSONNEL_VIEW">
+                <ContactsPersonnelPage />
               </RequirePermission>
             }
           />

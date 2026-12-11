@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Can } from '@/components/shared/Can'
+import { ContactPersonnelSelect } from '@/features/administration'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CollapsibleCard, MonthPicker, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
@@ -97,6 +98,7 @@ export function DemandeDetailPage() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [traitement, setTraitement] = useState(false)
   const [envoiEmail, setEnvoiEmail] = useState<number | null>(null)
+  const [contactPersonnelId, setContactPersonnelId] = useState<number | null>(null)
 
   const { data: demande, loading, error, reload } = useApi<Demande | null>(
     () => (!reference ? Promise.resolve(null) : demandesApi.getByReference(reference)),
@@ -175,7 +177,7 @@ export function DemandeDetailPage() {
     setErreur(null)
     setMessage(null)
     try {
-      const reponse = await facturesApi.envoyerEmail(facture.id)
+      const reponse = await facturesApi.envoyerEmail(facture.id, contactPersonnelId)
       setMessage(reponse.message)
     } catch (err) {
       setErreur(messageErreur(err))
@@ -190,7 +192,7 @@ export function DemandeDetailPage() {
     setErreur(null)
     setMessage(null)
     try {
-      const reponse = await facturesValideesApi.envoyerEmail(facture.id)
+      const reponse = await facturesValideesApi.envoyerEmail(facture.id, contactPersonnelId)
       setMessage(reponse.message)
     } catch (err) {
       setErreur(messageErreur(err))
@@ -245,6 +247,11 @@ export function DemandeDetailPage() {
           </p>
         </div>
         <div className="actions">
+          <ContactPersonnelSelect
+            value={contactPersonnelId}
+            onChange={setContactPersonnelId}
+            disabled={envoiEmail !== null}
+          />
           <Link to="/demandes" className="btn-ghost">
             Retour
           </Link>
