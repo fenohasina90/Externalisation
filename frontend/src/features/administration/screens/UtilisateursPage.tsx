@@ -5,7 +5,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth'
 import { authApi } from '@/features/auth/services/auth.service'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Can } from '@/components/shared/Can'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { UtilisateurFormModal, UtilisateursTable } from '../components'
 import { rolesApi, utilisateursApi } from '../services/administration.service'
@@ -137,9 +137,9 @@ export function UtilisateursPage() {
       </header>
 
       {message && (
-        <div className="alert alert-danger" role="alert">
+        <FlashAlert tone="danger" onClose={() => setMessage(null)}>
           {message}
-        </div>
+        </FlashAlert>
       )}
 
       <section className="kpi-grid">

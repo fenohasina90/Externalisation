@@ -16,5 +16,6 @@ export {
 export { TablePagination } from './TablePagination'
 export { MonthPicker } from './MonthPicker'
 export { CollapsibleCard } from './CollapsibleCard'
+export { FlashAlert } from './FlashAlert'
 export { RichTextEditor } from './RichTextEditor'
 export { RichTextView } from './RichTextView'

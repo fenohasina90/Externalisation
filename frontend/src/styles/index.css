@@ -1373,18 +1373,89 @@ a {
 .badge-info { background: #e0f2fe; color: #075985; }
 .badge-neutral { background: #f1f5f9; color: #475569; }
 
+/* Messages de retour : teinte discrète, pastille de statut et fermeture. */
 .alert {
-  padding: 12px 14px;
-  border-radius: 8px;
-  font-size: 14px;
+  position: relative;
+  padding: 11px 14px 11px 33px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
   margin-bottom: 14px;
-  border-left: 4px solid transparent;
+  box-shadow: 0 1px 2px rgba(17, 40, 29, 0.05);
+  overflow: hidden;
 }
 
-.alert-info { background: #e0f2fe; border-color: var(--c-info); color: #075985; }
-.alert-success { background: #dcfce7; border-color: var(--c-success); color: #166534; }
-.alert-warning { background: #fef3c7; border-color: var(--c-warning); color: #92400e; }
-.alert-danger { background: #fee2e2; border-color: var(--c-danger); color: #991b1b; }
+.alert::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.alert-info { background: #f2f8fd; border-color: #d3e6f4; color: #1d5c85; }
+.alert-success { background: #f2faf4; border-color: #cbe8d4; color: #1c6b3c; }
+.alert-warning { background: #fdf9ef; border-color: #f0e2bd; color: #8a6414; }
+.alert-danger { background: #fdf4f3; border-color: #f1d1cd; color: #a2352c; }
+
+/* Message éphémère : entrée en douceur, disparition après quelques secondes. */
+.alert--flash {
+  padding-right: 38px;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  animation: alert-entree 0.22s ease-out;
+}
+
+.alert--sortie {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+
+@keyframes alert-entree {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.alert__texte {
+  display: block;
+}
+
+.alert__fermer {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+.alert__fermer:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert--flash {
+    animation: none;
+    transition: none;
+  }
+}
 
 .spinner-container {
   display: flex;

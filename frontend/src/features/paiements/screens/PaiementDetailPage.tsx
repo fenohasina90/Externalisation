@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Spinner } from '@/components/ui'
+import { FlashAlert, Spinner } from '@/components/ui'
 import { Can } from '@/components/shared/Can'
 import { useApi } from '@/hooks/useApi'
 import { formatDate, formatMontantMGA } from '@/utils/format'
@@ -101,9 +101,9 @@ export function PaiementDetailPage() {
       </header>
 
       {erreurRecu && (
-        <div className="alert alert-danger" role="alert">
+        <FlashAlert tone="danger" onClose={() => setErreurRecu(null)}>
           {erreurRecu}
-        </div>
+        </FlashAlert>
       )}
 
       <section className="recu-hero">

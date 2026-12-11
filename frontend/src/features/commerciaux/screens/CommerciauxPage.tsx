@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTaillePagination } from '@/hooks/useTaillePagination'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Can } from '@/components/shared/Can'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { CommercialFormModal, CommerciauxTable } from '../components'
 import { useCommerciauxList, type StatutCommercialFilter } from '../hooks/useCommerciauxList'
 import { commerciauxApi } from '../services/commerciaux.service'
@@ -95,9 +95,9 @@ export function CommerciauxPage() {
       </header>
 
       {actionError && (
-        <div className="alert alert-danger" role="alert">
+        <FlashAlert tone="danger" onClose={() => setActionError(null)}>
           {actionError}
-        </div>
+        </FlashAlert>
       )}
 
       <section className="kpi-grid">

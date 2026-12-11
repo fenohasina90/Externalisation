@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Can } from '@/components/shared/Can'
 import { SelectionContactsCopieModal } from '@/features/administration'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { CollapsibleCard, MonthPicker, Spinner } from '@/components/ui'
+import { CollapsibleCard, FlashAlert, MonthPicker, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { http } from '@/api/http'
 import { messageErreur } from '@/constants/messages'
@@ -272,14 +272,14 @@ export function DemandeDetailPage() {
       </header>
 
       {message && (
-        <div className="alert alert-success" role="status">
+        <FlashAlert tone="success" onClose={() => setMessage(null)}>
           {message}
-        </div>
+        </FlashAlert>
       )}
       {erreur && (
-        <div className="alert alert-danger" role="alert">
+        <FlashAlert tone="danger" onClose={() => setErreur(null)}>
           {erreur}
-        </div>
+        </FlashAlert>
       )}
 
       <DemandeStepper statut={demande.statutActuel} />

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTaillePagination } from '@/hooks/useTaillePagination'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Can } from '@/components/shared/Can'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { messageErreur } from '@/constants/messages'
 import { ContactPersonnelFormModal, ContactsPersonnelTable } from '../components'
 import { useContactsPersonnelList } from '../hooks/useContactsPersonnelList'
@@ -77,7 +77,9 @@ export function ContactsPersonnelPage() {
       </header>
 
       {actionError && (
-        <div className="alert alert-danger" role="alert">{actionError}</div>
+        <FlashAlert tone="danger" onClose={() => setActionError(null)}>
+          {actionError}
+        </FlashAlert>
       )}
 
       <section className="card card-pad">

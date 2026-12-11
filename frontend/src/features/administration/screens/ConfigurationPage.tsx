@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { configurationApi, contactsPersonnelApi } from '../services/administration.service'
 import type { ApplicationConfiguration, ContactPersonnel } from '../types'
@@ -300,8 +300,16 @@ export function ConfigurationPage() {
         </div>
       </header>
 
-      {message && <div className="alert alert-success" role="status">{message}</div>}
-      {erreur && <div className="alert alert-danger" role="alert">{erreur}</div>}
+      {message && (
+        <FlashAlert tone="success" onClose={() => setMessage(null)}>
+          {message}
+        </FlashAlert>
+      )}
+      {erreur && (
+        <FlashAlert tone="danger" onClose={() => setErreur(null)}>
+          {erreur}
+        </FlashAlert>
+      )}
 
       <div className="config-layout">
         <div className="config-content">

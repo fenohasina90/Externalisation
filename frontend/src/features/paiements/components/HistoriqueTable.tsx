@@ -4,6 +4,7 @@ import { formatDate, formatMontantMGA } from '@/utils/format'
 import { messageErreur } from '@/constants/messages'
 import { telechargerBlob } from '@/utils/telechargement'
 import { Can } from '@/components/shared/Can'
+import { FlashAlert } from '@/components/ui'
 import { SelectionContactsCopieModal } from '@/features/administration'
 import { paiementsApi } from '../services/paiements.service'
 import type { Paiement } from '../types'
@@ -47,16 +48,16 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
     <>
       {erreur && (
         <div className="card-pad">
-          <div className="alert alert-danger" role="alert">
+          <FlashAlert tone="danger" onClose={() => setErreur(null)}>
             {erreur}
-          </div>
+          </FlashAlert>
         </div>
       )}
       {succes && (
         <div className="card-pad">
-          <div className="alert alert-success" role="status">
+          <FlashAlert tone="success" onClose={() => setSucces(null)}>
             {succes}
-          </div>
+          </FlashAlert>
         </div>
       )}
     <table className="table">

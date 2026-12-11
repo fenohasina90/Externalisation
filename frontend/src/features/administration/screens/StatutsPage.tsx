@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTaillePagination } from '@/hooks/useTaillePagination'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Can } from '@/components/shared/Can'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { messageErreur } from '@/constants/messages'
 import { StatutFormModal, StatutsTable } from '../components'
 import { useStatutsList, type StatutConfigFilter } from '../hooks/useStatutsList'
@@ -83,9 +83,9 @@ export function StatutsPage() {
       </header>
 
       {actionError && (
-        <div className="alert alert-danger" role="alert">
+        <FlashAlert tone="danger" onClose={() => setActionError(null)}>
           {actionError}
-        </div>
+        </FlashAlert>
       )}
 
       <section className="kpi-grid">

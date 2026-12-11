@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Role } from '@/features/auth/types'
 import { useAuth } from '@/features/auth/hooks/useAuth'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
 import { PermissionsMatrix, type PermissionLigne } from '../components'
 import { permissionsApi, rolesApi, utilisateursApi } from '../services/administration.service'
@@ -244,14 +244,14 @@ export function RolesPermissionsPage() {
       </header>
 
       {message && (
-        <div className="alert alert-success" role="status">
+        <FlashAlert tone="success" onClose={() => setMessage(null)}>
           {message}
-        </div>
+        </FlashAlert>
       )}
       {erreur && (
-        <div className="alert alert-danger" role="alert">
+        <FlashAlert tone="danger" onClose={() => setErreur(null)}>
           {erreur}
-        </div>
+        </FlashAlert>
       )}
 
       <div className="roles-layout">

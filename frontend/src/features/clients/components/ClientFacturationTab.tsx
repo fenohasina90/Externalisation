@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { Can } from '@/components/shared/Can'
 import { SelectionContactsCopieModal } from '@/features/administration'
 import { useApi } from '@/hooks/useApi'
@@ -320,12 +320,12 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
     <section className={`card${pleinEcran ? ' facturation-plein-ecran' : ''}`}>
       {erreurPdf && (
         <div style={{ padding: '16px 16px 0' }}>
-          <Alert tone="danger">{erreurPdf}</Alert>
+          <FlashAlert tone="danger" onClose={() => setErreurPdf(null)}>{erreurPdf}</FlashAlert>
         </div>
       )}
       {messageEmail && (
         <div style={{ padding: '16px 16px 0' }}>
-          <Alert tone="success">{messageEmail}</Alert>
+          <FlashAlert tone="success" onClose={() => setMessageEmail(null)}>{messageEmail}</FlashAlert>
         </div>
       )}
       <div className="facture-toolbar">

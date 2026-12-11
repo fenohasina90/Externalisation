@@ -2,7 +2,7 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Can } from '@/components/shared/Can'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { Alert, Badge, Button, EmptyState, PageHeader, Spinner } from '@/components/ui'
+import { Alert, Badge, Button, EmptyState, FlashAlert, PageHeader, Spinner } from '@/components/ui'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { formatDateHeure, formatTailleOctets } from '@/utils/format'
 import { telechargerBlob } from '@/utils/telechargement'
@@ -188,8 +188,12 @@ export function SauvegardesPage() {
         }
       />
 
-      {succes && <Alert tone="success">{succes}</Alert>}
-      {erreurAction && <Alert tone="danger">{erreurAction}</Alert>}
+      {succes && (
+        <FlashAlert tone="success" onClose={() => setSucces(null)}>{succes}</FlashAlert>
+      )}
+      {erreurAction && (
+        <FlashAlert tone="danger" onClose={() => setErreurAction(null)}>{erreurAction}</FlashAlert>
+      )}
       {error && <Alert tone="danger">{error}</Alert>}
 
       {infos && (
@@ -342,7 +346,7 @@ export function SauvegardesPage() {
                   </label>
                 )}
                 {telechargerErreur && (
-                  <Alert tone="danger">{telechargerErreur}</Alert>
+                  <FlashAlert tone="danger" onClose={() => setTelechargerErreur(null)}>{telechargerErreur}</FlashAlert>
                 )}
               </div>
               <footer className="modal-footer">
@@ -427,7 +431,9 @@ export function SauvegardesPage() {
                   />
                 </label>
 
-                {restaurerErreur && <Alert tone="danger">{restaurerErreur}</Alert>}
+                {restaurerErreur && (
+                  <FlashAlert tone="danger" onClose={() => setRestaurerErreur(null)}>{restaurerErreur}</FlashAlert>
+                )}
               </div>
               <footer className="modal-footer">
                 <button

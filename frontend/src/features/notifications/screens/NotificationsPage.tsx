@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner } from '@/components/ui'
 import { messageErreur } from '@/constants/messages'
 import { useTaillePagination } from '@/hooks/useTaillePagination'
 import { useAuth } from '@/features/auth/hooks/useAuth'
@@ -258,7 +258,9 @@ export function NotificationsPage() {
         ))}
       </section>
 
-      {erreurAction && <Alert tone="danger">{erreurAction}</Alert>}
+      {erreurAction && (
+        <FlashAlert tone="danger" onClose={() => setErreurAction(null)}>{erreurAction}</FlashAlert>
+      )}
       {error && <Alert tone="danger">{error}</Alert>}
 
       <section className="card card-pad">
