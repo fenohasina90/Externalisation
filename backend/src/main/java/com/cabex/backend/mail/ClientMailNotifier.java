@@ -200,11 +200,13 @@ public class ClientMailNotifier {
                 documentService.factureValideeDocument(factureValideeId)));
 
         Integer societeId = demande.getSociete() != null ? demande.getSociete().getId() : null;
-        boolean facturationJointe = societeId != null;
+        byte[] situationFacturation = societeId != null
+                ? documentService.facturationClientPourEnvoiFacture(societeId)
+                : null;
+        boolean facturationJointe = situationFacturation != null;
         if (facturationJointe) {
             pieces.add(new PieceJointeEmail(
-                    "facturation-client-" + societeId + ".pdf",
-                    documentService.facturationClientPdf(societeId, null, null, "desc", null)));
+                    "facturation-client-" + societeId + ".pdf", situationFacturation));
         }
 
         boolean abonnement = facture.getMois() != null;

@@ -262,6 +262,50 @@ public class DocumentGestionService {
         return pdfGenerator.facturationClientExcel(societe, fiches, dateDebut, dateFin, ordre, recherche);
     }
 
+    /**
+     * Situation de facturation à joindre à l'e-mail d'une facture : toutes les
+     * factures validées de l'année en cours, plus les factures impayées des
+     * années antérieures. Retourne {@code null} s'il n'y a rien à envoyer : le
+     * PDF n'est alors pas joint à l'e-mail.
+     */
+    @Transactional(readOnly = true)
+    public byte[] facturationClientPourEnvoiFacture(Integer societeId) {
+        com.cabex.backend.client.entity.Societe societe = societeRepository
+                .findById(societeId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorMessages.introuvable("Client", societeId)));
+        List<com.cabex.backend.facture.dto.FactureValideeFicheResponse> fiches =
+                factureService.listerFacturationParClient(societeId);
+        List<com.cabex.backend.facture.dto.FactureValideeFicheResponse> retenues =
+                filtrerSituationFacturation(fiches, LocalDate.now());
+        if (retenues.isEmpty()) {
+            return null;
+        }
+        return pdfGenerator.facturationClientPdf(societe, retenues, null, null, "desc", null);
+    }
+
+    /**
+     * Règle de contenu de la situation de facturation envoyée avec une facture :
+     * toutes les factures validées de l'année de {@code reference}, plus les
+     * factures impayées des années précédentes. Une facture partiellement payée
+     * reste « impayée » tant qu'il reste un montant à payer.
+     */
+    static List<com.cabex.backend.facture.dto.FactureValideeFicheResponse> filtrerSituationFacturation(
+            List<com.cabex.backend.facture.dto.FactureValideeFicheResponse> fiches,
+            LocalDate reference) {
+        if (fiches == null || fiches.isEmpty() || reference == null) {
+            return List.of();
+        }
+        int annee = reference.getYear();
+        return fiches.stream()
+                .filter(f -> f.dateFactureValidee() != null)
+                .filter(f -> f.dateFactureValidee().getYear() == annee
+                        || (f.dateFactureValidee().getYear() < annee
+                            && f.resteAPayer() != null
+                            && f.resteAPayer().signum() > 0))
+                .toList();
+    }
+
     public byte[] factureProforma(Integer factureId) {
         com.cabex.backend.facture.entity.Facture facture = factureRepository.findById(factureId)
                 .orElseThrow(() -> new ResourceNotFoundException(
