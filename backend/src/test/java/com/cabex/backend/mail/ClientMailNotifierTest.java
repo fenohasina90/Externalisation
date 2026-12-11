@@ -2,6 +2,8 @@ package com.cabex.backend.mail;
 
 import com.cabex.backend.client.entity.ClientResponsable;
 import com.cabex.backend.client.entity.Societe;
+import com.cabex.backend.contact.entity.ContactPersonnel;
+import com.cabex.backend.contact.repository.ContactPersonnelRepository;
 import com.cabex.backend.demande.entity.DemandeService;
 import com.cabex.backend.document.service.DocumentGestionService;
 import com.cabex.backend.exception.BusinessException;
@@ -47,6 +49,8 @@ class ClientMailNotifierTest {
     private com.cabex.backend.client.repository.SocieteRepository societeRepository;
     @Mock
     private com.cabex.backend.client.repository.ClientResponsableRepository responsableRepository;
+    @Mock
+    private ContactPersonnelRepository contactPersonnelRepository;
 
     @InjectMocks
     private ClientMailNotifier notifier;
@@ -129,7 +133,8 @@ class ClientMailNotifierTest {
         notifier.envoyerProformas(101);
 
         verify(mailService).envoyerDocumentsClient(
-                eq("responsable@cabex.mg"), isNull(), anyString(), anyString(), anyList());
+                eq("responsable@cabex.mg"), org.mockito.ArgumentMatchers.<String>isNull(),
+                anyString(), anyString(), anyList());
     }
 
     @Test
@@ -214,7 +219,8 @@ class ClientMailNotifierTest {
 
         ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
-                eq("responsable@cabex.mg"), isNull(), anyString(), anyString(), pieces.capture());
+                eq("responsable@cabex.mg"), org.mockito.ArgumentMatchers.<String>isNull(),
+                anyString(), anyString(), pieces.capture());
         assertEquals(1, pieces.getValue().size());
         verify(documentService, never()).facturationClientPdf(any(), any(), any(), any(), any());
     }
@@ -314,7 +320,7 @@ class ClientMailNotifierTest {
                 3, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "desc", "PRO-");
 
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), isNull(), anyString(),
+                eq("societe@cabex.mg"), org.mockito.ArgumentMatchers.<String>isNull(), anyString(),
                 argThat(corps -> corps.contains("01/06/2026")
                         && corps.contains("30/06/2026") && corps.contains("PRO-")),
                 anyList());
@@ -336,5 +342,50 @@ class ClientMailNotifierTest {
                 () -> notifier.envoyerFactureValidee(55));
 
         assertTrue(ex.getMessage().contains("n'a pas pu être envoyé"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void copieAuContactPersonnelActifAjouteSonEmail() {
+        DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
+        FactureValidee facture = FactureValidee.builder().id(55)
+                .referenceFactureValidee("00001EXT/TNR/2026").demande(demande).build();
+        when(factureValideeRepository.findById(55)).thenReturn(Optional.of(facture));
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(documentService.facturationClientPdf(1, null, null, "desc", null))
+                .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
+        when(contactPersonnelRepository.findByIdAndActifTrue(9)).thenReturn(Optional.of(
+                ContactPersonnel.builder().id(9).nom("Jean").email("jean@cabex.mg").actif(true).build()));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), anyList(), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.envoyerFactureValidee(55, 9);
+
+        ArgumentCaptor<List<String>> copies = ArgumentCaptor.forClass(List.class);
+        verify(mailService).envoyerDocumentsClient(
+                eq("societe@cabex.mg"), copies.capture(), anyString(), anyString(), anyList());
+        assertTrue(copies.getValue().contains("responsable@cabex.mg"));
+        assertTrue(copies.getValue().contains("jean@cabex.mg"));
+    }
+
+    @Test
+    void aucunContactPersonnelSelectionneNeChangePasLesCopies() {
+        DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
+        FactureValidee facture = FactureValidee.builder().id(55)
+                .referenceFactureValidee("00001EXT/TNR/2026").demande(demande).build();
+        when(factureValideeRepository.findById(55)).thenReturn(Optional.of(facture));
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(documentService.facturationClientPdf(1, null, null, "desc", null))
+                .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.envoyerFactureValidee(55);
+
+        verifyNoInteractions(contactPersonnelRepository);
     }
 }

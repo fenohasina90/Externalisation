@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -142,8 +143,10 @@ public class FactureController {
     @Operation(summary = "Envoyer les proformas par e-mail au responsable client",
             description = "Envoie la fiche récapitulative et les factures proforma en pièces jointes. "
                     + "En mode PAR_SERVICE, la ligne de débours est représentée par sa facture validée.")
-    public ResponseEntity<java.util.Map<String, String>> envoyerProformas(@PathVariable Integer id) {
-        clientMailNotifier.envoyerProformas(id);
+    public ResponseEntity<java.util.Map<String, String>> envoyerProformas(
+            @PathVariable Integer id,
+            @RequestParam(required = false) Integer contactPersonnelId) {
+        clientMailNotifier.envoyerProformas(id, contactPersonnelId);
         return ResponseEntity.ok(java.util.Map.of(
                 "message", "E-mail envoyé au responsable client avec les documents PDF joints."));
     }
@@ -152,8 +155,10 @@ public class FactureController {
     @PreAuthorize("hasAuthority('FACTURE_VIEW')")
     @Operation(summary = "Envoyer une facture validée par e-mail au responsable client",
             description = "Envoie uniquement la facture validée concernée, en PDF.")
-    public ResponseEntity<java.util.Map<String, String>> envoyerFactureValidee(@PathVariable Integer id) {
-        clientMailNotifier.envoyerFactureValidee(id);
+    public ResponseEntity<java.util.Map<String, String>> envoyerFactureValidee(
+            @PathVariable Integer id,
+            @RequestParam(required = false) Integer contactPersonnelId) {
+        clientMailNotifier.envoyerFactureValidee(id, contactPersonnelId);
         return ResponseEntity.ok(java.util.Map.of(
                 "message", "Facture envoyée par e-mail au responsable client."));
     }

@@ -3,6 +3,8 @@ package com.cabex.backend.mail;
 import com.cabex.backend.client.entity.ClientResponsable;
 import com.cabex.backend.client.entity.Societe;
 import com.cabex.backend.client.repository.ClientResponsableRepository;
+import com.cabex.backend.contact.entity.ContactPersonnel;
+import com.cabex.backend.contact.repository.ContactPersonnelRepository;
 import com.cabex.backend.client.repository.SocieteRepository;
 import com.cabex.backend.demande.entity.DemandeService;
 import com.cabex.backend.demande.repository.DemandeServiceRepository;
@@ -57,6 +59,7 @@ public class ClientMailNotifier {
     private final PaiementRepository paiementRepository;
     private final SocieteRepository societeRepository;
     private final ClientResponsableRepository responsableRepository;
+    private final ContactPersonnelRepository contactPersonnelRepository;
 
     public ClientMailNotifier(MailService mailService,
                               DocumentGestionService documentService,
@@ -65,7 +68,8 @@ public class ClientMailNotifier {
                               DemandeServiceRepository demandeRepository,
                               PaiementRepository paiementRepository,
                               SocieteRepository societeRepository,
-                              ClientResponsableRepository responsableRepository) {
+                              ClientResponsableRepository responsableRepository,
+                              ContactPersonnelRepository contactPersonnelRepository) {
         this.mailService = mailService;
         this.documentService = documentService;
         this.factureRepository = factureRepository;
@@ -74,6 +78,7 @@ public class ClientMailNotifier {
         this.paiementRepository = paiementRepository;
         this.societeRepository = societeRepository;
         this.responsableRepository = responsableRepository;
+        this.contactPersonnelRepository = contactPersonnelRepository;
     }
 
     /**
@@ -101,6 +106,11 @@ public class ClientMailNotifier {
      */
     @Transactional(readOnly = true)
     public void envoyerProformas(Integer factureId) {
+        envoyerProformas(factureId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public void envoyerProformas(Integer factureId, Integer contactPersonnelId) {
         Facture facture = factureRepository.findById(factureId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ErrorMessages.introuvable("Facture", factureId)));
@@ -144,12 +154,9 @@ public class ClientMailNotifier {
                 + "<p>Vous trouverez en pièces jointes la fiche récapitulative et les factures "
                 + "de votre demande <strong>" + demande.getReferenceDemande() + "</strong>.</p>"
                 + "<p>Cordialement,<br/>L'équipe CABEX</p>";
-        verifierEnvoi(mailService.envoyerDocumentsClient(
-                destinataires.principal(),
-                destinataires.copie(),
+        envoyer(destinataires, contactPersonnelId,
                 "Documents de votre demande " + demande.getReferenceDemande() + " — CABEX",
-                corps,
-                pieces));
+                corps, pieces);
     }
 
     /**
@@ -160,6 +167,11 @@ public class ClientMailNotifier {
      */
     @Transactional(readOnly = true)
     public void envoyerFactureValidee(Integer factureValideeId) {
+        envoyerFactureValidee(factureValideeId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public void envoyerFactureValidee(Integer factureValideeId, Integer contactPersonnelId) {
         FactureValidee facture = factureValideeRepository.findById(factureValideeId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ErrorMessages.introuvable("Facture validée", factureValideeId)));
@@ -190,12 +202,8 @@ public class ClientMailNotifier {
                     ? "<p>Vous trouverez également le PDF de l'ensemble de votre facturation CABEX.</p>"
                     : "")
                 + "<p>Cordialement,<br/>L'équipe CABEX</p>";
-        verifierEnvoi(mailService.envoyerDocumentsClient(
-                destinataires.principal(),
-                destinataires.copie(),
-                "Facture " + reference + " — CABEX",
-                corps,
-                pieces));
+        envoyer(destinataires, contactPersonnelId,
+                "Facture " + reference + " — CABEX", corps, pieces);
     }
 
     /**
@@ -217,12 +225,28 @@ public class ClientMailNotifier {
     @Transactional(readOnly = true)
     public void envoyerPaiement(Integer paiementId, String referencePaiement,
                                 Integer factureValideeId, DemandeService demande) {
-        envoyerPaiement(paiementId, referencePaiement, factureValideeId, demande, true);
+        envoyerPaiement(paiementId, referencePaiement, factureValideeId, demande, true, null);
+    }
+
+    /** Envoi manuel avec copie optionnelle au personnel du cabinet. */
+    @Transactional(readOnly = true)
+    public void envoyerPaiement(Integer paiementId, String referencePaiement,
+                                Integer factureValideeId, DemandeService demande,
+                                Integer contactPersonnelId) {
+        envoyerPaiement(paiementId, referencePaiement, factureValideeId, demande,
+                true, contactPersonnelId);
     }
 
     private void envoyerPaiement(Integer paiementId, String referencePaiement,
                                  Integer factureValideeId, DemandeService demande,
                                  boolean erreurVisible) {
+        envoyerPaiement(paiementId, referencePaiement, factureValideeId, demande,
+                erreurVisible, null);
+    }
+
+    private void envoyerPaiement(Integer paiementId, String referencePaiement,
+                                 Integer factureValideeId, DemandeService demande,
+                                 boolean erreurVisible, Integer contactPersonnelId) {
         Destinataires destinataires = destinataires(demande);
         List<PieceJointeEmail> pieces = List.of(
                 new PieceJointeEmail(
@@ -238,12 +262,14 @@ public class ClientMailNotifier {
                 + "<p><strong>Montant reçu : " + montant + "</strong></p>"
                 + "<p>Vous trouverez en pièces jointes la facture concernée et le reçu de paiement.</p>"
                 + "<p>Cordialement,<br/>L'équipe CABEX</p>";
-        boolean envoye = mailService.envoyerDocumentsClient(
-                destinataires.principal(),
-                destinataires.copie(),
-                "Paiement " + referencePaiement + " — CABEX",
-                corps,
-                pieces);
+        boolean envoye = contactPersonnelId == null
+                ? mailService.envoyerDocumentsClient(
+                        destinataires.principal(), destinataires.copie(),
+                        "Paiement " + referencePaiement + " — CABEX", corps, pieces)
+                : mailService.envoyerDocumentsClient(
+                        destinataires.principal(),
+                        copies(destinataires.copie(), contactPersonnelId),
+                        "Paiement " + referencePaiement + " — CABEX", corps, pieces);
         if (!envoye) {
             if (erreurVisible) {
                 verifierEnvoi(false);
@@ -270,6 +296,12 @@ public class ClientMailNotifier {
     @Transactional(readOnly = true)
     public void envoyerFacturationClient(Integer societeId, LocalDate dateDebut, LocalDate dateFin,
                                          String ordre, String recherche) {
+        envoyerFacturationClient(societeId, dateDebut, dateFin, ordre, recherche, null);
+    }
+
+    @Transactional(readOnly = true)
+    public void envoyerFacturationClient(Integer societeId, LocalDate dateDebut, LocalDate dateFin,
+                                         String ordre, String recherche, Integer contactPersonnelId) {
         Destinataires destinataires = destinatairesSociete(societeId);
         byte[] pdf = documentService.facturationClientPdf(
                 societeId, dateDebut, dateFin, ordre, recherche);
@@ -278,13 +310,11 @@ public class ClientMailNotifier {
                 + "<p><strong>Filtres appliqués :</strong><br/>" + filtresFacturation(
                         dateDebut, dateFin, ordre, recherche) + "</p>"
                 + "<p>Cordialement,<br/>L'équipe CABEX</p>";
-        verifierEnvoi(mailService.envoyerDocumentsClient(
-                destinataires.principal(),
-                destinataires.copie(),
+        envoyer(destinataires, contactPersonnelId,
                 "Facturation CABEX — client " + societeId,
                 corps,
                 List.of(new PieceJointeEmail(
-                        "facturation-client-" + societeId + ".pdf", pdf))));
+                        "facturation-client-" + societeId + ".pdf", pdf)));
     }
 
     private String filtresFacturation(LocalDate dateDebut, LocalDate dateFin,
@@ -357,6 +387,38 @@ public class ClientMailNotifier {
         return emailSociete != null
                 ? new Destinataires(emailSociete, emailResponsable)
                 : new Destinataires(emailResponsable, null);
+    }
+
+    /** Envoi avec copie optionnelle au personnel du cabinet (contact actif). */
+    private void envoyer(Destinataires destinataires, Integer contactPersonnelId,
+                         String objet, String corps, List<PieceJointeEmail> pieces) {
+        if (contactPersonnelId == null) {
+            verifierEnvoi(mailService.envoyerDocumentsClient(
+                    destinataires.principal(), destinataires.copie(), objet, corps, pieces));
+        } else {
+            verifierEnvoi(mailService.envoyerDocumentsClient(
+                    destinataires.principal(),
+                    copies(destinataires.copie(), contactPersonnelId),
+                    objet, corps, pieces));
+        }
+    }
+
+    /** Construit la liste des copies : responsable client puis contact du personnel choisi. */
+    private List<String> copies(String copieResponsable, Integer contactPersonnelId) {
+        List<String> copies = new ArrayList<>();
+        if (copieResponsable != null && !copieResponsable.isBlank()) {
+            copies.add(copieResponsable.trim());
+        }
+        if (contactPersonnelRepository != null && contactPersonnelId != null) {
+            contactPersonnelRepository.findByIdAndActifTrue(contactPersonnelId)
+                    .ifPresent(contact -> {
+                        String email = contact.getEmail();
+                        if (email != null && !email.isBlank() && !copies.contains(email.trim())) {
+                            copies.add(email.trim());
+                        }
+                    });
+        }
+        return copies;
     }
 
     private record Destinataires(String principal, String copie) {

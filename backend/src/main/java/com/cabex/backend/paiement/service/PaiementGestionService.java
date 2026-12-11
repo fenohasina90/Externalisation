@@ -112,6 +112,12 @@ public class PaiementGestionService {
     /** Envoi manuel, depuis l'historique, de la facture liée et du reçu. */
     @Transactional(readOnly = true)
     public void envoyerEmailPaiement(Integer id) {
+        envoyerEmailPaiement(id, null);
+    }
+
+    /** Envoi manuel avec copie optionnelle à un contact du personnel du cabinet. */
+    @Transactional(readOnly = true)
+    public void envoyerEmailPaiement(Integer id, Integer contactPersonnelId) {
         Paiement paiement = getEntity(id);
         if (paiement.getFactureValidee() == null || paiement.getDemande() == null) {
             throw new BusinessException(
@@ -121,7 +127,7 @@ public class PaiementGestionService {
                 paiement.getId(),
                 paiement.getReferencePaiement(),
                 paiement.getFactureValidee().getId(),
-                paiement.getDemande());
+                paiement.getDemande(), contactPersonnelId);
     }
 
     @Transactional(readOnly = true)

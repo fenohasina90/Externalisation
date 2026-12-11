@@ -81,10 +81,19 @@ public class MailService {
      */
     public boolean envoyerDocumentsClient(String destinataire, String copie, String objet,
                                           String corpsHtml, List<PieceJointeEmail> pieces) {
-        return envoyerAvecPiecesJointes(destinataire, copie, objet, corpsHtml, pieces);
+        List<String> copies = copie == null || copie.isBlank()
+                ? List.of()
+                : List.of(copie.trim());
+        return envoyerDocumentsClient(destinataire, copies, objet, corpsHtml, pieces);
     }
 
-    private boolean envoyerAvecPiecesJointes(String destinataire, String copie, String sujet,
+    /** Variante avec plusieurs copies (responsable client + personnel du cabinet). */
+    public boolean envoyerDocumentsClient(String destinataire, List<String> copies, String objet,
+                                          String corpsHtml, List<PieceJointeEmail> pieces) {
+        return envoyerAvecPiecesJointes(destinataire, copies, objet, corpsHtml, pieces);
+    }
+
+    private boolean envoyerAvecPiecesJointes(String destinataire, List<String> copies, String sujet,
                                              String corpsHtml, List<PieceJointeEmail> pieces) {
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
         if (!enabled || sender == null) {
@@ -97,8 +106,12 @@ public class MailService {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(from, fromName);
             helper.setTo(destinataire);
-            if (copie != null && !copie.isBlank()) {
-                helper.addCc(copie.trim());
+            if (copies != null) {
+                for (String copie : copies) {
+                    if (copie != null && !copie.isBlank()) {
+                        helper.addCc(copie.trim());
+                    }
+                }
             }
             helper.setSubject(sujet);
             helper.setText(corpsHtml, true);
