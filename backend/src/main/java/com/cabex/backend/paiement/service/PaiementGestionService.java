@@ -117,7 +117,7 @@ public class PaiementGestionService {
 
     /** Envoi manuel avec copie optionnelle à un contact du personnel du cabinet. */
     @Transactional(readOnly = true)
-    public void envoyerEmailPaiement(Integer id, Integer contactPersonnelId) {
+    public void envoyerEmailPaiement(Integer id, List<Integer> contactPersonnelIds) {
         Paiement paiement = getEntity(id);
         if (paiement.getFactureValidee() == null || paiement.getDemande() == null) {
             throw new BusinessException(
@@ -127,7 +127,7 @@ public class PaiementGestionService {
                 paiement.getId(),
                 paiement.getReferencePaiement(),
                 paiement.getFactureValidee().getId(),
-                paiement.getDemande(), contactPersonnelId);
+                paiement.getDemande(), contactPersonnelIds);
     }
 
     @Transactional(readOnly = true)

@@ -145,8 +145,8 @@ public class FactureController {
                     + "En mode PAR_SERVICE, la ligne de débours est représentée par sa facture validée.")
     public ResponseEntity<java.util.Map<String, String>> envoyerProformas(
             @PathVariable Integer id,
-            @RequestParam(required = false) Integer contactPersonnelId) {
-        clientMailNotifier.envoyerProformas(id, contactPersonnelId);
+            @RequestParam(required = false) java.util.List<Integer> contactPersonnelIds) {
+        clientMailNotifier.envoyerProformas(id, contactPersonnelIds);
         return ResponseEntity.ok(java.util.Map.of(
                 "message", "E-mail envoyé au responsable client avec les documents PDF joints."));
     }
@@ -157,8 +157,8 @@ public class FactureController {
             description = "Envoie uniquement la facture validée concernée, en PDF.")
     public ResponseEntity<java.util.Map<String, String>> envoyerFactureValidee(
             @PathVariable Integer id,
-            @RequestParam(required = false) Integer contactPersonnelId) {
-        clientMailNotifier.envoyerFactureValidee(id, contactPersonnelId);
+            @RequestParam(required = false) java.util.List<Integer> contactPersonnelIds) {
+        clientMailNotifier.envoyerFactureValidee(id, contactPersonnelIds);
         return ResponseEntity.ok(java.util.Map.of(
                 "message", "Facture envoyée par e-mail au responsable client."));
     }

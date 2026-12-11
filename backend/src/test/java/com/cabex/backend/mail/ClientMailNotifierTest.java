@@ -357,17 +357,20 @@ class ClientMailNotifierTest {
                 .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
         when(contactPersonnelRepository.findByIdAndActifTrue(9)).thenReturn(Optional.of(
                 ContactPersonnel.builder().id(9).nom("Jean").email("jean@cabex.mg").actif(true).build()));
+        when(contactPersonnelRepository.findByIdAndActifTrue(10)).thenReturn(Optional.of(
+                ContactPersonnel.builder().id(10).nom("Alice").email("alice@cabex.mg").actif(true).build()));
         when(mailService.envoyerDocumentsClient(
                 anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
-        notifier.envoyerFactureValidee(55, 9);
+        notifier.envoyerFactureValidee(55, List.of(9, 10));
 
         ArgumentCaptor<List<String>> copies = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
                 eq("societe@cabex.mg"), copies.capture(), anyString(), anyString(), anyList());
         assertTrue(copies.getValue().contains("responsable@cabex.mg"));
         assertTrue(copies.getValue().contains("jean@cabex.mg"));
+        assertTrue(copies.getValue().contains("alice@cabex.mg"));
     }
 
     @Test

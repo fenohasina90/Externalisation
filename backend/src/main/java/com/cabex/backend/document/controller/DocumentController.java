@@ -170,9 +170,9 @@ public class DocumentController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFin,
             @RequestParam(required = false, defaultValue = "desc") String ordre,
             @RequestParam(required = false) String recherche,
-            @RequestParam(required = false) Integer contactPersonnelId) {
+            @RequestParam(required = false) java.util.List<Integer> contactPersonnelIds) {
         clientMailNotifier.envoyerFacturationClient(
-                id, dateDebut, dateFin, ordre, recherche, contactPersonnelId);
+                id, dateDebut, dateFin, ordre, recherche, contactPersonnelIds);
         return ResponseEntity.ok(java.util.Map.of(
                 "message", "PDF de facturation envoyé par e-mail au client."));
     }

@@ -86,8 +86,8 @@ public class PaiementController {
             description = "Destinataire : société, responsable en copie ; le montant reçu est rappelé dans le message")
     public ResponseEntity<java.util.Map<String, String>> envoyerEmail(
             @PathVariable Integer id,
-            @RequestParam(required = false) Integer contactPersonnelId) {
-        paiementService.envoyerEmailPaiement(id, contactPersonnelId);
+            @RequestParam(required = false) java.util.List<Integer> contactPersonnelIds) {
+        paiementService.envoyerEmailPaiement(id, contactPersonnelIds);
         return ResponseEntity.ok(java.util.Map.of(
                 "message", "Facture et reçu envoyés par e-mail au client."));
     }

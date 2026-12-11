@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Spinner } from '@/components/ui'
 import { Can } from '@/components/shared/Can'
-import { ContactPersonnelSelect } from '@/features/administration'
+import { SelectionContactsCopieModal } from '@/features/administration'
 import { useApi } from '@/hooks/useApi'
 import { messageErreur } from '@/constants/messages'
 import { useTaillePaginationFacturation } from '@/hooks/useTaillePaginationFacturation'
@@ -108,7 +108,7 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
   const [erreurPdf, setErreurPdf] = useState<string | null>(null)
   const [messageEmail, setMessageEmail] = useState<string | null>(null)
   const [envoiEmailEnCours, setEnvoiEmailEnCours] = useState(false)
-  const [contactPersonnelId, setContactPersonnelId] = useState<number | null>(null)
+  const [envoiModalOpen, setEnvoiModalOpen] = useState(false)
   const [pleinEcran, setPleinEcran] = useState(false)
   const [showFilters, setShowFilters] = useState(true)
 
@@ -243,7 +243,7 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
     }
   }
 
-  const envoyerParEmail = async (): Promise<void> => {
+  const envoyerParEmail = async (contactPersonnelIds: number[]): Promise<void> => {
     if (societeId === null) return
     setErreurPdf(null)
     setMessageEmail(null)
@@ -254,7 +254,7 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
         dateFin: dateFin || null,
         ordre: tri,
         recherche,
-        contactPersonnelId,
+        contactPersonnelIds,
       })
       setMessageEmail(reponse.message)
     } catch (err) {
@@ -347,13 +347,6 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
                   aria-pressed={pleinEcran}>
             {pleinEcran ? '✕ Fermer le plein écran' : '⛶ Plein écran'}
           </button>
-          <div style={{ maxWidth: 320 }}>
-            <ContactPersonnelSelect
-              value={contactPersonnelId}
-              onChange={setContactPersonnelId}
-              disabled={envoiEmailEnCours}
-            />
-          </div>
           <Can permission="FACTURE_VIEW">
             <button type="button" className="btn-primary" onClick={() => void telechargerPdf()}
                     title="Exporter en PDF">
@@ -365,7 +358,7 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
             <button
               type="button"
               className="btn-ghost"
-              onClick={() => void envoyerParEmail()}
+              onClick={() => setEnvoiModalOpen(true)}
               disabled={envoiEmailEnCours}
               title="Envoyer ce PDF de facturation par e-mail au client avec les filtres appliqués"
             >
@@ -508,6 +501,16 @@ export function ClientFacturationTab({ societeId, nomClient }: { societeId: numb
           </div>
         </div>
       )}
+      <SelectionContactsCopieModal
+        open={envoiModalOpen}
+        titre="Envoyer la facturation par e-mail"
+        envoiEnCours={envoiEmailEnCours}
+        onAnnuler={() => setEnvoiModalOpen(false)}
+        onConfirmer={(ids) => {
+          setEnvoiModalOpen(false)
+          void envoyerParEmail(ids)
+        }}
+      />
     </section>
   )
 }

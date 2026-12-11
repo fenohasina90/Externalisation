@@ -59,14 +59,14 @@ export const clientsApi = {
   /** Envoie par e-mail le PDF de facturation avec les filtres appliqués. */
   async envoyerEmailFacturation(
     id: number,
-    params: { dateDebut?: string | null; dateFin?: string | null; ordre?: 'asc' | 'desc'; recherche?: string | null; contactPersonnelId?: number | null },
+    params: { dateDebut?: string | null; dateFin?: string | null; ordre?: 'asc' | 'desc'; recherche?: string | null; contactPersonnelIds?: number[] },
   ): Promise<{ message: string }> {
     const query = new URLSearchParams()
     if (params.dateDebut) query.set('dateDebut', params.dateDebut)
     if (params.dateFin) query.set('dateFin', params.dateFin)
     query.set('ordre', params.ordre ?? 'desc')
     if (params.recherche && params.recherche.trim()) query.set('recherche', params.recherche.trim())
-    if (params.contactPersonnelId) query.set('contactPersonnelId', String(params.contactPersonnelId))
+    params.contactPersonnelIds?.forEach((id) => query.append('contactPersonnelIds', String(id)))
     const { data } = await http.post<{ message: string }>(
       `/clients/${id}/factures/envoyer-email`,
       null,

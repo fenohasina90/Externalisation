@@ -4,7 +4,7 @@ import { formatDate, formatMontantMGA } from '@/utils/format'
 import { messageErreur } from '@/constants/messages'
 import { telechargerBlob } from '@/utils/telechargement'
 import { Can } from '@/components/shared/Can'
-import { ContactPersonnelSelect } from '@/features/administration'
+import { SelectionContactsCopieModal } from '@/features/administration'
 import { paiementsApi } from '../services/paiements.service'
 import type { Paiement } from '../types'
 import { ModePill } from './PaiementsTable'
@@ -14,7 +14,7 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [succes, setSucces] = useState<string | null>(null)
   const [envoiEnCours, setEnvoiEnCours] = useState<number | null>(null)
-  const [contactPersonnelId, setContactPersonnelId] = useState<number | null>(null)
+  const [envoiEnAttente, setEnvoiEnAttente] = useState<Paiement | null>(null)
 
   if (items.length === 0)
     return <div className="card-pad text-muted">Aucun paiement trouvé.</div>
@@ -29,12 +29,12 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
     }
   }
 
-  async function envoyerEmail(paiement: Paiement) {
+  async function envoyerEmail(paiement: Paiement, contactPersonnelIds: number[]) {
     setErreur(null)
     setSucces(null)
     setEnvoiEnCours(paiement.id)
     try {
-      const reponse = await paiementsApi.envoyerEmail(paiement.id, contactPersonnelId)
+      const reponse = await paiementsApi.envoyerEmail(paiement.id, contactPersonnelIds)
       setSucces(`${paiement.referencePaiement} : ${reponse.message}`)
     } catch (err) {
       setErreur(messageErreur(err))
@@ -59,13 +59,6 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
           </div>
         </div>
       )}
-    <div className="card-pad" style={{ maxWidth: 360 }}>
-      <ContactPersonnelSelect
-        value={contactPersonnelId}
-        onChange={setContactPersonnelId}
-        disabled={envoiEnCours !== null}
-      />
-    </div>
     <table className="table">
       <thead>
         <tr>
@@ -121,7 +114,7 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
                   type="button"
                   className="btn-link"
                   disabled={envoiEnCours === p.id}
-                  onClick={() => void envoyerEmail(p)}
+                  onClick={() => setEnvoiEnAttente(p)}
                   title="Envoyer la facture liée et le reçu par e-mail au client"
                 >
                   {envoiEnCours === p.id ? 'Envoi…' : 'E-mail ›'}
@@ -132,6 +125,17 @@ export function HistoriqueTable({ items }: { items:Paiement[] }) {
         ))}
       </tbody>
     </table>
+    <SelectionContactsCopieModal
+      open={envoiEnAttente !== null}
+      titre="Envoyer le paiement par e-mail"
+      envoiEnCours={envoiEnCours !== null}
+      onAnnuler={() => setEnvoiEnAttente(null)}
+      onConfirmer={(ids) => {
+        const paiement = envoiEnAttente
+        setEnvoiEnAttente(null)
+        if (paiement) void envoyerEmail(paiement, ids)
+      }}
+    />
     </>
   )
 }

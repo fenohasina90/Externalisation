@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Can } from '@/components/shared/Can'
-import { ContactPersonnelSelect } from '@/features/administration'
+import { SelectionContactsCopieModal } from '@/features/administration'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { CollapsibleCard, MonthPicker, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
@@ -98,7 +98,10 @@ export function DemandeDetailPage() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [traitement, setTraitement] = useState(false)
   const [envoiEmail, setEnvoiEmail] = useState<number | null>(null)
-  const [contactPersonnelId, setContactPersonnelId] = useState<number | null>(null)
+  const [envoiEnAttente, setEnvoiEnAttente] = useState<{
+    titre: string
+    valider: (ids: number[]) => Promise<void>
+  } | null>(null)
 
   const { data: demande, loading, error, reload } = useApi<Demande | null>(
     () => (!reference ? Promise.resolve(null) : demandesApi.getByReference(reference)),
@@ -172,12 +175,12 @@ export function DemandeDetailPage() {
   }
 
   /** Envoi manuel des proformas + récapitulatif au responsable client. */
-  const envoyerEmailProforma = async (facture: Facture) => {
+  const envoyerEmailProforma = async (facture: Facture, contactPersonnelIds: number[]) => {
     setEnvoiEmail(facture.id)
     setErreur(null)
     setMessage(null)
     try {
-      const reponse = await facturesApi.envoyerEmail(facture.id, contactPersonnelId)
+      const reponse = await facturesApi.envoyerEmail(facture.id, contactPersonnelIds)
       setMessage(reponse.message)
     } catch (err) {
       setErreur(messageErreur(err))
@@ -187,12 +190,12 @@ export function DemandeDetailPage() {
   }
 
   /** Envoi manuel d'une facture validée au responsable client. */
-  const envoyerEmailValidee = async (facture: FactureValidee) => {
+  const envoyerEmailValidee = async (facture: FactureValidee, contactPersonnelIds: number[]) => {
     setEnvoiEmail(facture.id)
     setErreur(null)
     setMessage(null)
     try {
-      const reponse = await facturesValideesApi.envoyerEmail(facture.id, contactPersonnelId)
+      const reponse = await facturesValideesApi.envoyerEmail(facture.id, contactPersonnelIds)
       setMessage(reponse.message)
     } catch (err) {
       setErreur(messageErreur(err))
@@ -247,11 +250,6 @@ export function DemandeDetailPage() {
           </p>
         </div>
         <div className="actions">
-          <ContactPersonnelSelect
-            value={contactPersonnelId}
-            onChange={setContactPersonnelId}
-            disabled={envoiEmail !== null}
-          />
           <Link to="/demandes" className="btn-ghost">
             Retour
           </Link>
@@ -369,8 +367,14 @@ export function DemandeDetailPage() {
           traitement={traitement}
           envoiEmail={envoiEmail}
           onTelecharger={(f) => void telechargerProforma(f)}
-          onEnvoyerProforma={(f) => void envoyerEmailProforma(f)}
-          onEnvoyerValidee={(f) => void envoyerEmailValidee(f)}
+          onEnvoyerProforma={(f) => setEnvoiEnAttente({
+            titre: 'Envoyer les proformas',
+            valider: (ids) => envoyerEmailProforma(f, ids),
+          })}
+          onEnvoyerValidee={(f) => setEnvoiEnAttente({
+            titre: 'Envoyer la facture validée',
+            valider: (ids) => envoyerEmailValidee(f, ids),
+          })}
           onErreur={setErreur}
           onMessage={setMessage}
           onChange={toutRecharger}
@@ -380,7 +384,10 @@ export function DemandeDetailPage() {
         <FacturesAbonnementSection
           demande={demande}
           envoiEmail={envoiEmail}
-          onEnvoyerValidee={(f) => void envoyerEmailValidee(f)}
+          onEnvoyerValidee={(f) => setEnvoiEnAttente({
+            titre: 'Envoyer la facture du mois',
+            valider: (ids) => envoyerEmailValidee(f, ids),
+          })}
           onErreur={setErreur}
           onMessage={setMessage}
         />
@@ -447,6 +454,18 @@ export function DemandeDetailPage() {
           toutRecharger()
         }}
         onErreur={setErreur}
+      />
+
+      <SelectionContactsCopieModal
+        open={envoiEnAttente !== null}
+        titre={envoiEnAttente?.titre}
+        envoiEnCours={envoiEmail !== null}
+        onAnnuler={() => setEnvoiEnAttente(null)}
+        onConfirmer={(ids) => {
+          const action = envoiEnAttente
+          setEnvoiEnAttente(null)
+          if (action) void action.valider(ids)
+        }}
       />
     </div>
   )
