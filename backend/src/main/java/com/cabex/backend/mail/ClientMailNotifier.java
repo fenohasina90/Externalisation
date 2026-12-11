@@ -158,7 +158,7 @@ public class ClientMailNotifier {
         String corps = "<p>Bonjour,</p>"
                 + "<p>Vous trouverez en pièces jointes la fiche récapitulative et les factures "
                 + "de votre demande <strong>" + demande.getReferenceDemande() + "</strong>.</p>"
-                + "<p>Cordialement,<br/>L'équipe CABEX</p>";
+                + "<p>Cordialement,</p>";
         envoyer(destinataires, contactPersonnelIds,
                 "Documents de votre demande " + demande.getReferenceDemande() + " — CABEX",
                 corps, pieces);
@@ -206,7 +206,7 @@ public class ClientMailNotifier {
                 + (facturationJointe
                     ? "<p>Vous trouverez également le PDF de l'ensemble de votre facturation CABEX.</p>"
                     : "")
-                + "<p>Cordialement,<br/>L'équipe CABEX</p>";
+                + "<p>Cordialement,</p>";
         envoyer(destinataires, contactPersonnelIds,
                 "Facture " + reference + " — CABEX", corps, pieces);
     }
@@ -278,7 +278,7 @@ public class ClientMailNotifier {
                 + "</strong> a bien été enregistré.</p>"
                 + "<p><strong>Montant reçu : " + montant + "</strong></p>"
                 + "<p>Vous trouverez en pièces jointes la facture concernée et le reçu de paiement.</p>"
-                + "<p>Cordialement,<br/>L'équipe CABEX</p>";
+                + "<p>Cordialement,</p>";
         boolean envoye = mailService.envoyerDocumentsClient(
                 destinataires.principal(),
                 copies(destinataires.copies(), contactPersonnelIds),
@@ -322,7 +322,7 @@ public class ClientMailNotifier {
                 + "<p>Vous trouverez en pièce jointe le PDF de facturation de votre compte CABEX.</p>"
                 + "<p><strong>Filtres appliqués :</strong><br/>" + filtresFacturation(
                         dateDebut, dateFin, ordre, recherche) + "</p>"
-                + "<p>Cordialement,<br/>L'équipe CABEX</p>";
+                + "<p>Cordialement,</p>";
         envoyer(destinataires, contactPersonnelIds,
                 "Facturation CABEX — client " + societeId,
                 corps,

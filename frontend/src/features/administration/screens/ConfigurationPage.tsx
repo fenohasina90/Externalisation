@@ -24,10 +24,10 @@ const SECTIONS: SectionDef[] = [
   {
     id: 'emails',
     // icone: '✉️',
-    titre: 'E-mails de paiement',
+    titre: 'E-mails de paiement et signature',
     sousTitre:
-      'Contacts du personnel à mettre en copie de l’e-mail automatique envoyé après un paiement. Les envois manuels choisissent leurs copies au moment de l’envoi.',
-    cles: ['COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS'],
+      'Contacts du personnel à mettre en copie de l’e-mail automatique envoyé après un paiement, et signature ajoutée à tous les e-mails. Les envois manuels choisissent leurs copies au moment de l’envoi.',
+    cles: ['COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS', 'SIGNATURE_EMAIL'],
   },
   {
     id: 'alertes',
@@ -82,6 +82,11 @@ const LIBELLES: Record<string, { label: string; unite?: string; aide?: string }>
   COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS: {
     label: 'Copie de l’e-mail automatique de paiement',
     aide: 'Seuls les contacts cochés sont mis en copie de l’e-mail envoyé automatiquement après un paiement. Aucune case cochée = aucune copie vers le personnel. Les envois manuels restent indépendants.',
+  },
+
+  SIGNATURE_EMAIL: {
+    label: 'Signature des e-mails',
+    aide: 'HTML ajouté en bas de tous les e-mails envoyés. Laisser vide pour envoyer sans signature. Les liens (téléphone, WhatsApp, e-mail) sont autorisés.',
   },
 
   JOURS_RETARD_PRESTATION_DEBOURS: {
@@ -141,6 +146,15 @@ function idsCoches(valeur: string | undefined): Set<string> {
       .filter(Boolean),
   )
 }
+
+/** Signature actuelle proposée en modèle à insérer dans l'éditeur. */
+const SIGNATURE_MODELE = `<p><strong>RAZAKARIVONY Canisius Didero</strong><br/>
+Responsable Traitement Dossier Client<br/>
+<span style="color:#2e9e44;"><strong>Cabinet Excellent – CABEX</strong></span><br/>
+Lot II P 154 JC Avaradoha, Antananarivo 101</p>
+<p><strong>Appel :</strong> <a href="tel:+261386005412">+261 38 60 054 12</a> / <a href="tel:+261344440022">+261 34 44 400 22</a></p>
+<p><a href="https://wa.me/261386005412">Cliquez ici pour discussion WhatsApp 038 60 054 12</a></p>
+<p><a href="mailto:gestionclient.cabex@gmail.com">gestionclient.cabex@gmail.com</a></p>`
 
 function champNumberStep(champ: ApplicationConfiguration): string | undefined {
   if (champ.typeValeur === 'DECIMAL' || champ.typeValeur === 'NUMERIC') return 'any'
@@ -357,6 +371,68 @@ export function ConfigurationPage() {
                             {inconnus.length > 1 ? 's' : ''} à l’envoi.
                           </span>
                         )}
+                        {meta?.aide && <span className="form-help">{meta.aide}</span>}
+                        <span className="form-help form-help--code">
+                          <code className="code-inline">{champ.cle}</code>
+                        </span>
+                      </div>
+                    )
+                  }
+
+                  if (champ.cle === 'SIGNATURE_EMAIL') {
+                    const valeur = valeurs[champ.cle] ?? ''
+                    return (
+                      <div key={champ.cle} className="field config-row config-row--signature">
+                        <div className="config-row__tete">
+                          <span className="field-label">{label}</span>
+                          {!modifiable && <span className="pill wt">Verrouillé</span>}
+                        </div>
+                        <div className="config-signature">
+                          <div className="config-signature__edition">
+                            <textarea
+                              className="config-signature__saisie"
+                              rows={10}
+                              value={valeur}
+                              disabled={!modifiable}
+                              placeholder="HTML de la signature — laisser vide pour ne pas ajouter de signature"
+                              aria-label={label}
+                              onChange={(e) => {
+                                setValeurs((v) => ({ ...v, [champ.cle]: e.target.value }))
+                                setMessage(null)
+                                setErreur(null)
+                              }}
+                            />
+                            {valeur.trim() === '' && modifiable && (
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                onClick={() => {
+                                  setValeurs((v) => ({ ...v, [champ.cle]: SIGNATURE_MODELE }))
+                                  setMessage(null)
+                                  setErreur(null)
+                                }}
+                              >
+                                Insérer le modèle actuel
+                              </button>
+                            )}
+                          </div>
+                          <div className="config-signature__apercu">
+                            <span className="form-help">Aperçu :</span>
+                            {valeur.trim() === '' ? (
+                              <span className="form-help">
+                                Aucune signature : les e-mails seront envoyés sans signature.
+                              </span>
+                            ) : (
+                              <iframe
+                                title="Aperçu de la signature"
+                                sandbox=""
+                                srcDoc={'<!doctype html><html><head><meta charset="utf-8"/></head>'
+                                  + '<body style="margin:8px;font-family:Arial,sans-serif;'
+                                  + 'font-size:14px;color:#222;">' + valeur + '</body></html>'}
+                              />
+                            )}
+                          </div>
+                        </div>
                         {meta?.aide && <span className="form-help">{meta.aide}</span>}
                         <span className="form-help form-help--code">
                           <code className="code-inline">{champ.cle}</code>

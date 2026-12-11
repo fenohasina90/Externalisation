@@ -34,6 +34,12 @@ public final class ConfigurationKeys {
     public static final String HEURE_SAUVEGARDE_AUTOMATIQUE = "HEURE_SAUVEGARDE_AUTOMATIQUE";
 
     /**
+     * Signature HTML ajoutée automatiquement à tous les e-mails envoyés.
+     * Vide (ou absente) = aucun ajout de signature.
+     */
+    public static final String SIGNATURE_EMAIL = "SIGNATURE_EMAIL";
+
+    /**
      * Contacts du personnel du cabinet à mettre systématiquement en copie de
      * l'e-mail <strong>automatique</strong> envoyé après l'enregistrement d'un paiement.
      * Valeur : identifiants de contact séparés par des virgules ; vide = aucune copie.

@@ -40,4 +40,20 @@ public class ConfigurationInitializer {
             }
         };
     }
+
+    @Bean
+    public CommandLineRunner initSignatureEmail(ConfigurationRepository repository) {
+        return args -> {
+            if (!repository.existsByCle(ConfigurationKeys.SIGNATURE_EMAIL)) {
+                repository.save(Configuration.builder()
+                        .cle(ConfigurationKeys.SIGNATURE_EMAIL)
+                        .valeur("")
+                        .typeValeur("STRING")
+                        .description("Signature HTML ajoutée automatiquement à tous les e-mails envoyés "
+                                + "(vide = aucune signature)")
+                        .modifiable(true)
+                        .build());
+            }
+        };
+    }
 }

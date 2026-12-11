@@ -4288,6 +4288,68 @@ body.page-responsables {
   font-style: italic;
 }
 
+/* Éditeur de signature HTML avec aperçu */
+.config-row--signature {
+  grid-column: 1 / -1;
+}
+
+.config-signature {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 4px;
+}
+
+.config-signature__edition {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.config-signature__saisie {
+  width: 100%;
+  min-height: 190px;
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  resize: vertical;
+}
+
+.config-signature__saisie:focus {
+  outline: none;
+  border-color: var(--g);
+  box-shadow: 0 0 0 3px var(--highlight-bg);
+}
+
+.config-signature__apercu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.config-signature__apercu iframe {
+  width: 100%;
+  min-height: 190px;
+  background: white;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+@media (max-width: 900px) {
+  .config-signature {
+    grid-template-columns: 1fr;
+  }
+}
+
 .config-row__saisie input:focus {
   outline: 2px solid rgba(45, 154, 92, 0.35);
   outline-offset: 0;

@@ -1,5 +1,7 @@
 package com.cabex.backend.mail;
 
+import com.cabex.backend.configuration.service.ConfigurationKeys;
+import com.cabex.backend.configuration.service.ConfigurationService;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +25,7 @@ public class MailService {
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
 
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
+    private final ConfigurationService configurationService;
 
     @Value("${app.mail.enabled:true}")
     private boolean enabled;
@@ -33,8 +36,23 @@ public class MailService {
     @Value("${app.mail.from-name:CABEX}")
     private String fromName;
 
-    public MailService(ObjectProvider<JavaMailSender> mailSenderProvider) {
+    public MailService(ObjectProvider<JavaMailSender> mailSenderProvider,
+                       ConfigurationService configurationService) {
         this.mailSenderProvider = mailSenderProvider;
+        this.configurationService = configurationService;
+    }
+
+    /**
+     * Ajoute la signature HTML configurée dans l'administration à la fin du
+     * corps. Une signature vide ou absente laisse le corps inchangé.
+     */
+    String avecSignature(String corpsHtml) {
+        String signature = configurationService.lireValeur(ConfigurationKeys.SIGNATURE_EMAIL, "");
+        if (signature == null || signature.isBlank()) {
+            return corpsHtml;
+        }
+        // return (corpsHtml == null ? "" : corpsHtml) + "<br/>" + signature.trim();
+        return (corpsHtml == null ? "" : corpsHtml) + signature.trim();
     }
 
     public void envoyerMotDePasseTemporaire(String destinataire, String nomComplet,
@@ -62,7 +80,7 @@ public class MailService {
             helper.setFrom(from, fromName);
             helper.setTo(destinataire);
             helper.setSubject(sujet);
-            helper.setText(corps, true);
+            helper.setText(avecSignature(corps), true);
             sender.send(message);
             log.info("E-mail de réinitialisation envoyé à {}", destinataire);
         } catch (Exception e) {
@@ -115,7 +133,7 @@ public class MailService {
                 }
             }
             helper.setSubject(sujet);
-            helper.setText(corpsHtml, true);
+            helper.setText(avecSignature(corpsHtml), true);
             int jointes = 0;
             for (PieceJointeEmail piece : pieces) {
                 if (piece == null || piece.contenu() == null || piece.contenu().length == 0) {

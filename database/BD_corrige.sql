@@ -1453,6 +1453,13 @@ VALUES
     '',
     'STRING',
     'Contacts du personnel (identifiants séparés par des virgules) mis en copie de l''e-mail automatique envoyé après un paiement'
+),
+
+(
+    'SIGNATURE_EMAIL',
+    '',
+    'STRING',
+    'Signature HTML ajoutée automatiquement à tous les e-mails envoyés (vide = aucune signature)'
 );
 
 -- =========================================================
