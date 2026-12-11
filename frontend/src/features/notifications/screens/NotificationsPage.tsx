@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, FlashAlert, Spinner } from '@/components/ui'
+import { Alert, FlashAlert, Spinner, TablePagination } from '@/components/ui'
 import { messageErreur } from '@/constants/messages'
 import { useTaillePagination } from '@/hooks/useTaillePagination'
 import { useAuth } from '@/features/auth/hooks/useAuth'
@@ -321,34 +321,11 @@ export function NotificationsPage() {
                   {Math.min((page + 1) * PAGE_SIZE, total)} sur {total} notification
                   {total > 1 ? 's' : ''}
                 </span>
-                <div className="pagination">
-                  <button
-                    type="button"
-                    className="pagination-item"
-                    onClick={() => setPage(Math.max(0, page - 1))}
-                    disabled={page <= 0}
-                  >
-                    ‹
-                  </button>
-                  {Array.from({ length: totalPages }).map((_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      className={`pagination-item ${i === page ? 'active' : ''}`}
-                      onClick={() => setPage(i)}
-                    >
-                      {i + 1}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="pagination-item"
-                    onClick={() => setPage(Math.min(totalPages - 1, page + 1))}
-                    disabled={page >= totalPages - 1}
-                  >
-                    ›
-                  </button>
-                </div>
+                <TablePagination
+                  page={page}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                />
               </div>
             )}
           </div>

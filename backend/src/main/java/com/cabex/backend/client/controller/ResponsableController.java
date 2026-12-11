@@ -41,7 +41,7 @@ public class ResponsableController {
     @GetMapping
     @PreAuthorize("hasAuthority('RESPONSABLE_VIEW')")
     @Operation(summary = "Lister / rechercher les responsables",
-            description = "Pagination, recherche par nom/contact/email, filtre par société et par actif")
+            description = "Pagination, recherche par nom/contact/email/société, filtre par société et par actif")
     public ResponseEntity<Page<ResponsableResponse>> getAll(
             @RequestParam(value = "recherche", required = false) String recherche,
             @RequestParam(value = "societeId", required = false) Integer societeId,

@@ -28,7 +28,8 @@ public interface ClientResponsableRepository extends JpaRepository<ClientRespons
               AND (:recherche IS NULL OR :recherche = ''
                    OR LOWER(r.nomClient) LIKE LOWER(CONCAT('%', :recherche, '%'))
                    OR LOWER(COALESCE(r.contact, '')) LIKE LOWER(CONCAT('%', :recherche, '%'))
-                   OR LOWER(COALESCE(r.email, '')) LIKE LOWER(CONCAT('%', :recherche, '%')))
+                   OR LOWER(COALESCE(r.email, '')) LIKE LOWER(CONCAT('%', :recherche, '%'))
+                   OR LOWER(COALESCE(s.nomSociete, '')) LIKE LOWER(CONCAT('%', :recherche, '%')))
             """)
     Page<ClientResponsable> rechercher(@Param("recherche") String recherche,
                                        @Param("societeId") Integer societeId,
