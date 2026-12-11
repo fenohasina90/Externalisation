@@ -2,6 +2,8 @@ package com.cabex.backend.mail;
 
 import com.cabex.backend.client.entity.ClientResponsable;
 import com.cabex.backend.client.entity.Societe;
+import com.cabex.backend.configuration.service.ConfigurationKeys;
+import com.cabex.backend.configuration.service.ConfigurationService;
 import com.cabex.backend.contact.entity.ContactPersonnel;
 import com.cabex.backend.contact.repository.ContactPersonnelRepository;
 import com.cabex.backend.demande.entity.DemandeService;
@@ -51,6 +53,8 @@ class ClientMailNotifierTest {
     private com.cabex.backend.client.repository.ClientResponsableRepository responsableRepository;
     @Mock
     private ContactPersonnelRepository contactPersonnelRepository;
+    @Mock
+    private ConfigurationService configurationService;
 
     @InjectMocks
     private ClientMailNotifier notifier;
@@ -390,5 +394,76 @@ class ClientMailNotifierTest {
         notifier.envoyerFactureValidee(55);
 
         verifyNoInteractions(contactPersonnelRepository);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void paiementAutomatiqueCopieLesContactsConfigures() {
+        DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
+        when(configurationService.lireListeEntiers(
+                ConfigurationKeys.COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS))
+                .thenReturn(List.of(3, 4));
+        when(contactPersonnelRepository.findByIdAndActifTrue(3)).thenReturn(Optional.of(
+                ContactPersonnel.builder().id(3).nom("Rina").email("rina@cabex.mg").actif(true).build()));
+        when(contactPersonnelRepository.findByIdAndActifTrue(4)).thenReturn(Optional.empty());
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(documentService.recuPaiement(77))
+                .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), anyList(), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.notifierPaiement(77, "PAY-2026-00001", 55, demande);
+
+        ArgumentCaptor<List<String>> copies = ArgumentCaptor.forClass(List.class);
+        verify(mailService).envoyerDocumentsClient(
+                eq("societe@cabex.mg"), copies.capture(), anyString(), anyString(), anyList());
+        assertEquals(List.of("responsable@cabex.mg", "rina@cabex.mg"), copies.getValue());
+    }
+
+    @Test
+    void paiementAutomatiqueSansConfigurationNAjouteAucuneCopie() {
+        DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
+        when(configurationService.lireListeEntiers(
+                ConfigurationKeys.COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS))
+                .thenReturn(List.of());
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(documentService.recuPaiement(77))
+                .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.notifierPaiement(77, "PAY-2026-00001", 55, demande);
+
+        verify(mailService).envoyerDocumentsClient(
+                eq("societe@cabex.mg"), eq("responsable@cabex.mg"),
+                anyString(), anyString(), anyList());
+        verifyNoInteractions(contactPersonnelRepository);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void paiementManuelChoisitSesCopiesSansLireLaConfiguration() {
+        DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
+        when(contactPersonnelRepository.findByIdAndActifTrue(9)).thenReturn(Optional.of(
+                ContactPersonnel.builder().id(9).nom("Jean").email("jean@cabex.mg").actif(true).build()));
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(documentService.recuPaiement(77))
+                .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), anyList(), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.envoyerPaiement(77, "PAY-2026-00001", 55, demande, List.of(9));
+
+        ArgumentCaptor<List<String>> copies = ArgumentCaptor.forClass(List.class);
+        verify(mailService).envoyerDocumentsClient(
+                eq("societe@cabex.mg"), copies.capture(), anyString(), anyString(), anyList());
+        assertTrue(copies.getValue().contains("jean@cabex.mg"));
+        verifyNoInteractions(configurationService);
     }
 }

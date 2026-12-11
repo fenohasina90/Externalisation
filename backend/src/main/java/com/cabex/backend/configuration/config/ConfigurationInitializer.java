@@ -24,4 +24,20 @@ public class ConfigurationInitializer {
             }
         };
     }
+
+    @Bean
+    public CommandLineRunner initCopiePaiementAutomatique(ConfigurationRepository repository) {
+        return args -> {
+            if (!repository.existsByCle(ConfigurationKeys.COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS)) {
+                repository.save(Configuration.builder()
+                        .cle(ConfigurationKeys.COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS)
+                        .valeur("")
+                        .typeValeur("STRING")
+                        .description("Contacts du personnel (identifiants séparés par des virgules) "
+                                + "mis en copie de l'e-mail automatique de paiement")
+                        .modifiable(true)
+                        .build());
+            }
+        };
+    }
 }

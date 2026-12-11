@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Alert, Spinner } from '@/components/ui'
 import { useApi } from '@/hooks/useApi'
-import { configurationApi } from '../services/administration.service'
-import type { ApplicationConfiguration } from '../types'
+import { configurationApi, contactsPersonnelApi } from '../services/administration.service'
+import type { ApplicationConfiguration, ContactPersonnel } from '../types'
 
 interface SectionDef {
   /** Identifiant d'ancre pour la navigation latérale. */
@@ -20,6 +20,14 @@ const SECTIONS: SectionDef[] = [
     titre: 'Application',
     sousTitre: 'Identité de l’application.',
     cles: ['NOM_APPLICATION', 'DEVISE'],
+  },
+  {
+    id: 'emails',
+    // icone: '✉️',
+    titre: 'E-mails de paiement',
+    sousTitre:
+      'Contacts du personnel à mettre en copie de l’e-mail automatique envoyé après un paiement. Les envois manuels choisissent leurs copies au moment de l’envoi.',
+    cles: ['COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS'],
   },
   {
     id: 'alertes',
@@ -71,6 +79,11 @@ const LIBELLES: Record<string, { label: string; unite?: string; aide?: string }>
   DEVISE: { label: 'Devise', aide: 'Code ISO affiché sur les factures et dans l’interface (ex. MGA, EUR, USD).' },
   // URL_APPLICATION: { label: 'URL du frontend', aide: 'Base utilisée pour construire les liens envoyés par courriel.' },
 
+  COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS: {
+    label: 'Copie de l’e-mail automatique de paiement',
+    aide: 'Seuls les contacts cochés sont mis en copie de l’e-mail envoyé automatiquement après un paiement. Aucune case cochée = aucune copie vers le personnel. Les envois manuels restent indépendants.',
+  },
+
   JOURS_RETARD_PRESTATION_DEBOURS: {
     label: 'Retard prestation / débours',
     unite: 'jours',
@@ -119,6 +132,16 @@ function inputType(champ: ApplicationConfiguration): 'text' | 'number' | 'time' 
   return 'number'
 }
 
+/** Identifiants de contacts stockés dans une valeur « 3,7,12 ». */
+function idsCoches(valeur: string | undefined): Set<string> {
+  return new Set(
+    (valeur ?? '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean),
+  )
+}
+
 function champNumberStep(champ: ApplicationConfiguration): string | undefined {
   if (champ.typeValeur === 'DECIMAL' || champ.typeValeur === 'NUMERIC') return 'any'
   return '1'
@@ -132,6 +155,10 @@ function champMin(champ: ApplicationConfiguration): number | undefined {
 export function ConfigurationPage() {
   const { data, loading, error, reload } = useApi<ApplicationConfiguration[]>(
     () => configurationApi.list(),
+    [],
+  )
+  const { data: contacts } = useApi<ContactPersonnel[]>(
+    () => contactsPersonnelApi.listActifs(),
     [],
   )
   const [valeurs, setValeurs] = useState<Record<string, string>>({})
@@ -180,6 +207,17 @@ export function ConfigurationPage() {
     ? Object.keys(valeurs).filter((cle) => valeurs[cle] !== base[cle])
     : []
   const modifie = diffs.length > 0
+
+  /** Coche/décoche un contact du personnel pour la copie automatique des e-mails. */
+  const basculerContact = (cle: string, id: number) => {
+    const coches = idsCoches(valeurs[cle])
+    if (coches.has(String(id))) coches.delete(String(id))
+    else coches.add(String(id))
+    const tri = [...coches].sort((a, b) => Number(a) - Number(b))
+    setValeurs((v) => ({ ...v, [cle]: tri.join(',') }))
+    setMessage(null)
+    setErreur(null)
+  }
 
   const handleAnnuler = () => {
     if (base) setValeurs(base)
@@ -273,6 +311,60 @@ export function ConfigurationPage() {
                   const unite = meta?.unite
                   const typeValeur = champ.typeValeur
                   const modifiable = champ.modifiable !== false
+
+                  if (champ.cle === 'COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS') {
+                    const coches = idsCoches(valeurs[champ.cle])
+                    const contactsActifs = contacts ?? []
+                    const idsActifs = new Set(contactsActifs.map((c) => String(c.id)))
+                    const inconnus = [...coches].filter((id) => !idsActifs.has(id))
+                    return (
+                      <div key={champ.cle} className="field config-row config-row--contacts">
+                        <div className="config-row__tete">
+                          <span className="field-label">{label}</span>
+                          {!modifiable && <span className="pill wt">Verrouillé</span>}
+                        </div>
+                        {contactsActifs.length === 0 ? (
+                          <span className="form-help">
+                            Aucun contact actif du personnel. Ajoutez-en dans Administration ›
+                            Contacts du personnel.
+                          </span>
+                        ) : (
+                          <div className="config-contacts" role="group" aria-label={label}>
+                            {contactsActifs.map((contact) => (
+                              <label key={contact.id} className="config-contact">
+                                <input
+                                  type="checkbox"
+                                  checked={coches.has(String(contact.id))}
+                                  disabled={!modifiable}
+                                  onChange={() => basculerContact(champ.cle, contact.id)}
+                                />
+                                <span className="config-contact__texte">
+                                  <span className="config-contact__nom">{contact.nom}</span>
+                                  <span className="config-contact__email">{contact.email}</span>
+                                  {contact.poste && (
+                                    <span className="config-contact__poste">{contact.poste}</span>
+                                  )}
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                        {inconnus.length > 0 && (
+                          <span className="form-help">
+                            Contact{inconnus.length > 1 ? 's' : ''} {inconnus.join(', ')}{' '}
+                            inactive{inconnus.length > 1 ? 's' : ''} ou supprimé
+                            {inconnus.length > 1 ? 's' : ''} : ignoré
+                            {inconnus.length > 1 ? 's' : ''} à l’envoi.
+                          </span>
+                        )}
+                        {meta?.aide && <span className="form-help">{meta.aide}</span>}
+                        <span className="form-help form-help--code">
+                          <code className="code-inline">{champ.cle}</code>
+                        </span>
+                      </div>
+                    )
+                  }
+
                   return (
                     <label key={champ.cle} className="field config-row">
                       <div className="config-row__tete">

@@ -70,6 +70,31 @@ public class ConfigurationService {
         }
     }
 
+    /**
+     * Lecture d'une liste d'identifiants séparés par des virgules. Les valeurs
+     * invalides ou vides sont ignorées et les doublons supprimés : une
+     * configuration absente ou mal formée équivaut à une liste vide.
+     */
+    @Transactional(readOnly = true)
+    public List<Integer> lireListeEntiers(String cle) {
+        String valeur = lireValeur(cle, "");
+        if (valeur == null || valeur.isBlank()) {
+            return List.of();
+        }
+        List<Integer> ids = new java.util.ArrayList<>();
+        for (String morceau : valeur.split(",")) {
+            try {
+                Integer id = Integer.valueOf(morceau.trim());
+                if (!ids.contains(id)) {
+                    ids.add(id);
+                }
+            } catch (NumberFormatException ignored) {
+                // valeur invalide ignorée : une copie d'e-mail reste optionnelle
+            }
+        }
+        return ids;
+    }
+
     /** Lecture d'un entier long avec repli sur {@code defaut} si absent ou mal formé. */
     @Transactional(readOnly = true)
     public long lireEntierLong(String cle, long defaut) {

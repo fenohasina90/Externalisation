@@ -1446,6 +1446,13 @@ VALUES
     '5',
     'INTEGER',
     'Nombre de jours avant la création de la facture mensuelle pour envoyer un rappel (le jour J, un rappel est également émis)'
+),
+
+(
+    'COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS',
+    '',
+    'STRING',
+    'Contacts du personnel (identifiants séparés par des virgules) mis en copie de l''e-mail automatique envoyé après un paiement'
 );
 
 -- =========================================================

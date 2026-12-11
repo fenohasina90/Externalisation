@@ -6,6 +6,8 @@ import com.cabex.backend.client.repository.ClientResponsableRepository;
 import com.cabex.backend.contact.entity.ContactPersonnel;
 import com.cabex.backend.contact.repository.ContactPersonnelRepository;
 import com.cabex.backend.client.repository.SocieteRepository;
+import com.cabex.backend.configuration.service.ConfigurationKeys;
+import com.cabex.backend.configuration.service.ConfigurationService;
 import com.cabex.backend.demande.entity.DemandeService;
 import com.cabex.backend.demande.repository.DemandeServiceRepository;
 import com.cabex.backend.document.service.DocumentGestionService;
@@ -60,6 +62,7 @@ public class ClientMailNotifier {
     private final SocieteRepository societeRepository;
     private final ClientResponsableRepository responsableRepository;
     private final ContactPersonnelRepository contactPersonnelRepository;
+    private final ConfigurationService configurationService;
 
     public ClientMailNotifier(MailService mailService,
                               DocumentGestionService documentService,
@@ -69,7 +72,8 @@ public class ClientMailNotifier {
                               PaiementRepository paiementRepository,
                               SocieteRepository societeRepository,
                               ClientResponsableRepository responsableRepository,
-                              ContactPersonnelRepository contactPersonnelRepository) {
+                              ContactPersonnelRepository contactPersonnelRepository,
+                              ConfigurationService configurationService) {
         this.mailService = mailService;
         this.documentService = documentService;
         this.factureRepository = factureRepository;
@@ -79,6 +83,7 @@ public class ClientMailNotifier {
         this.societeRepository = societeRepository;
         this.responsableRepository = responsableRepository;
         this.contactPersonnelRepository = contactPersonnelRepository;
+        this.configurationService = configurationService;
     }
 
     /**
@@ -214,11 +219,23 @@ public class ClientMailNotifier {
     public void notifierPaiement(Integer paiementId, String referencePaiement,
                                  Integer factureValideeId, DemandeService demande) {
         try {
-            envoyerPaiement(paiementId, referencePaiement, factureValideeId, demande, false);
+            envoyerPaiement(paiementId, referencePaiement, factureValideeId, demande,
+                    false, contactsCopieAutomatique());
         } catch (RuntimeException e) {
             log.error("Échec de l'e-mail de paiement {} (paiement {})",
                     referencePaiement, paiementId, e);
         }
+    }
+
+    /**
+     * Contacts du personnel configurés dans l'administration pour être copiés sur
+     * l'e-mail automatique de paiement. Seule cette configuration décide des
+     * copies automatiques : un contact choisi lors d'un envoi manuel n'y change rien.
+     */
+    private List<Integer> contactsCopieAutomatique() {
+        List<Integer> ids = configurationService.lireListeEntiers(
+                ConfigurationKeys.COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS);
+        return ids == null ? List.of() : ids;
     }
 
     /** Envoi manuel depuis l'historique des paiements : les erreurs sont visibles. */

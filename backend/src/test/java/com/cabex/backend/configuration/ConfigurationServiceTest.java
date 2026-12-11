@@ -149,4 +149,23 @@ class ConfigurationServiceTest {
         assertEquals(3, configurationService.lireEntier("MAL_FORME", 3));
         assertEquals(3, configurationService.lireEntier("ABSENTE", 3));
     }
+
+    @Test
+    void lireListeEntiersIgnoreValeursInvalidesEtDoublons() {
+        when(configurationRepository.findByCle("COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS"))
+                .thenReturn(Optional.of(parametre("3, 7, 3, abc, ", "STRING", true)));
+
+        assertEquals(java.util.List.of(3, 7),
+                configurationService.lireListeEntiers("COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS"));
+    }
+
+    @Test
+    void lireListeEntiersVideQuandAbsenteOuVide() {
+        when(configurationRepository.findByCle("VIDE"))
+                .thenReturn(Optional.of(parametre("  ", "STRING", true)));
+        when(configurationRepository.findByCle("ABSENTE")).thenReturn(Optional.empty());
+
+        assertEquals(java.util.List.of(), configurationService.lireListeEntiers("VIDE"));
+        assertEquals(java.util.List.of(), configurationService.lireListeEntiers("ABSENTE"));
+    }
 }

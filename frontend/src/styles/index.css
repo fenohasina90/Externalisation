@@ -4228,6 +4228,66 @@ body.page-responsables {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+/* Sélection multiple des contacts du personnel (copie des e-mails) */
+.config-row--contacts {
+  grid-column: 1 / -1;
+}
+
+.config-contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.config-contact {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.config-contact:hover {
+  background: var(--bg-soft);
+  border-color: var(--highlight-border);
+}
+
+.config-contact input {
+  margin-top: 3px;
+  accent-color: var(--g);
+  flex: 0 0 auto;
+}
+
+.config-contact__texte {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.config-contact__nom {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.config-contact__email {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.config-contact__poste {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
 .config-row__saisie input:focus {
   outline: 2px solid rgba(45, 154, 92, 0.35);
   outline-offset: 0;

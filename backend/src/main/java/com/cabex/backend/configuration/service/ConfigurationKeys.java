@@ -33,6 +33,15 @@ public final class ConfigurationKeys {
 
     public static final String HEURE_SAUVEGARDE_AUTOMATIQUE = "HEURE_SAUVEGARDE_AUTOMATIQUE";
 
+    /**
+     * Contacts du personnel du cabinet à mettre systématiquement en copie de
+     * l'e-mail <strong>automatique</strong> envoyé après l'enregistrement d'un paiement.
+     * Valeur : identifiants de contact séparés par des virgules ; vide = aucune copie.
+     * Les envois manuels restent indépendants : ils choisissent leurs copies au moment de l'envoi.
+     */
+    public static final String COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS =
+            "COPIE_PAIEMENT_AUTOMATIQUE_CONTACTS";
+
     private ConfigurationKeys() {
     }
 }
