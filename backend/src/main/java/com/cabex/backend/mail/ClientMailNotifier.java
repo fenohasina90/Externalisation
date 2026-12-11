@@ -204,11 +204,11 @@ public class ClientMailNotifier {
                 + "<p>Vous trouverez en pièce jointe la facture <strong>" + reference
                 + "</strong> de votre demande " + demande.getReferenceDemande() + ".</p>"
                 + (facturationJointe
-                    ? "<p>Vous trouverez également le PDF de l'ensemble de votre facturation CABEX.</p>"
+                    ? "<p>Vous trouverez également le PDF de l'ensemble de votre situation de facturation.</p>"
                     : "")
                 + "<p>Cordialement,</p>";
         envoyer(destinataires, contactPersonnelIds,
-                "Facture " + reference + " — CABEX", corps, pieces);
+                demande.getSociete().getNomSociete() + " — Facture " + reference + " — CABINET EXCELLENT", corps, pieces);
     }
 
     /**
@@ -278,11 +278,13 @@ public class ClientMailNotifier {
                 + "</strong> a bien été enregistré.</p>"
                 + "<p><strong>Montant reçu : " + montant + "</strong></p>"
                 + "<p>Vous trouverez en pièces jointes la facture concernée et le reçu de paiement.</p>"
+                + "<p>Nous restons à votre entière disposition pour toute information complémentaire et vous remercions pour votre collaboration.</p>"
+                + "<br/>"
                 + "<p>Cordialement,</p>";
         boolean envoye = mailService.envoyerDocumentsClient(
                 destinataires.principal(),
                 copies(destinataires.copies(), contactPersonnelIds),
-                "Paiement " + referencePaiement + " — CABEX", corps, pieces);
+                demande.getSociete().getNomSociete() + " — Paiement " + referencePaiement + " — CABINET EXCELLENT", corps, pieces);
         if (!envoye) {
             if (erreurVisible) {
                 verifierEnvoi(false);
@@ -319,12 +321,14 @@ public class ClientMailNotifier {
         byte[] pdf = documentService.facturationClientPdf(
                 societeId, dateDebut, dateFin, ordre, recherche);
         String corps = "<p>Bonjour,</p>"
-                + "<p>Vous trouverez en pièce jointe le PDF de facturation de votre compte CABEX.</p>"
+                + "<p>Vous trouverez en pièce jointe le PDF de votre situation de facturation.</p>"
                 + "<p><strong>Filtres appliqués :</strong><br/>" + filtresFacturation(
                         dateDebut, dateFin, ordre, recherche) + "</p>"
+                + "<p>Nous restons à votre entière disposition pour toute information complémentaire et vous remercions pour votre collaboration.</p>"
+                + "<br/>"
                 + "<p>Cordialement,</p>";
         envoyer(destinataires, contactPersonnelIds,
-                "Facturation CABEX — client " + societeId,
+                "Facturation — client " + destinataires + " — CABINET EXCELLENT",
                 corps,
                 List.of(new PieceJointeEmail(
                         "facturation-client-" + societeId + ".pdf", pdf)));
