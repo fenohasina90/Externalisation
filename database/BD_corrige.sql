@@ -934,6 +934,24 @@ CREATE INDEX idx_demande_reset_statut
 ON demande_reinitialisation(statut);
 
 -- =========================================================
+-- 23b. CONTACTS DU PERSONNEL DU CABINET
+-- =========================================================
+
+CREATE TABLE contact_personnel (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(200) NOT NULL,
+    telephone VARCHAR(50),
+    email VARCHAR(150) NOT NULL,
+    actif BOOLEAN NOT NULL DEFAULT TRUE,
+    poste VARCHAR(150),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_contact_personnel_actif
+ON contact_personnel(actif);
+
+-- =========================================================
 -- 24. DONNEES INITIALES : ROLES
 -- =========================================================
 
@@ -1201,7 +1219,14 @@ VALUES
 
 -- Réinitialisation de données
 ('REINITIALISER_DONNEES', 'Réinitialiser les données',
- 'REINITIALISATION', 'Supprimer définitivement les données métier sélectionnées (irréversible)');
+ 'REINITIALISATION', 'Supprimer définitivement les données métier sélectionnées (irréversible)'),
+
+-- Contacts du personnel (lecture pour tous, manipulation réservée à l'administration)
+('CONTACT_PERSONNEL_VIEW', 'Consulter les contacts du personnel',
+ 'CONTACT', 'Consulter la liste des contacts du cabinet, notamment pour les copies d’e-mails'),
+
+('CONTACT_PERSONNEL_MANAGE', 'Gérer les contacts du personnel',
+ 'CONTACT', 'Créer, modifier et désactiver les contacts du personnel du cabinet');
 
 -- =========================================================
 -- 28. ATTRIBUTION DES PERMISSIONS AU SUPER ADMIN ET A L'ADMIN
@@ -1265,7 +1290,9 @@ AND p.code_permission IN (
     'DOSSIER_UPDATE',
 
     'FACTURE_VIEW',
-    'FACTURE_CREATE'
+    'FACTURE_CREATE',
+
+    'CONTACT_PERSONNEL_VIEW'
 );
 
 -- =========================================================
@@ -1302,7 +1329,9 @@ AND p.code_permission IN (
     'DOSSIER_VIEW',
 
     'FACTURE_VIEW',
-    'FACTURE_ABONNEMENT_CREATE'
+    'FACTURE_ABONNEMENT_CREATE',
+
+    'CONTACT_PERSONNEL_VIEW'
 );
 
 -- =========================================================
