@@ -7,7 +7,7 @@ rapports, journal d'audit et sauvegardes de la base MySQL.
 > **État du projet (novembre 2026)** : le module « plans de paiement / échéances » a été
 > supprimé. Les paiements sont désormais rattachés à une **facture validée**. Le schéma consolidé
 > contient **29 tables** et **69 permissions** (4 rôles : SUPER_ADMIN, ADMIN, ACCUEIL, ECONOMAT),
-> et le backend est couvert par **340 tests automatisés**.
+> et le backend est couvert par **342 tests automatisés**.
 >
 > La réinitialisation de mot de passe envoie désormais le mot de passe temporaire **directement à
 > l'utilisateur par e-mail** (Gmail SMTP) : les actions « approuver » / « refuser » côté
@@ -57,8 +57,8 @@ Externalisation/
 - Factures validées, paiements directs par facture, reçus, alertes de retard et facturation mensuelle d'abonnement.
 - Documents, notifications, tableau de bord, rapports (PDF/Excel/CSV), recherche globale et audit.
 - E-mails clients **manuels** (boutons « Envoyer email ») : récapitulatif + proformas, ou facture
-  validée seule, en pièces jointes PDF ; société en destinataire principal et responsable en copie
-  (repli sur le responsable si la société n'a pas d'e-mail).
+  validée seule, en pièces jointes PDF ; société en destinataire principal, tous les responsables
+  actifs du client en copie (repli sur le premier responsable si la société n'a pas d'e-mail).
 - E-mail **automatique** après chaque paiement : facture validée liée + reçu de paiement en PDF.
   Envoi asynchrone après commit (`PaiementMailEvent`, pool `mailTaskExecutor`) : la confirmation
   est immédiate, l'échec SMTP est journalisé sans bloquer l'encaissement. Le montant reçu est

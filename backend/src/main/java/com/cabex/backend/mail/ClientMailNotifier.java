@@ -279,14 +279,10 @@ public class ClientMailNotifier {
                 + "<p><strong>Montant reçu : " + montant + "</strong></p>"
                 + "<p>Vous trouverez en pièces jointes la facture concernée et le reçu de paiement.</p>"
                 + "<p>Cordialement,<br/>L'équipe CABEX</p>";
-        boolean envoye = contactPersonnelIds == null || contactPersonnelIds.isEmpty()
-                ? mailService.envoyerDocumentsClient(
-                        destinataires.principal(), destinataires.copie(),
-                        "Paiement " + referencePaiement + " — CABEX", corps, pieces)
-                : mailService.envoyerDocumentsClient(
-                        destinataires.principal(),
-                        copies(destinataires.copie(), contactPersonnelIds),
-                        "Paiement " + referencePaiement + " — CABEX", corps, pieces);
+        boolean envoye = mailService.envoyerDocumentsClient(
+                destinataires.principal(),
+                copies(destinataires.copies(), contactPersonnelIds),
+                "Paiement " + referencePaiement + " — CABEX", corps, pieces);
         if (!envoye) {
             if (erreurVisible) {
                 verifierEnvoi(false);
@@ -357,90 +353,110 @@ public class ClientMailNotifier {
         return String.join("<br/>", lignes);
     }
 
-    /** Société en destinataire principal, responsable actif en copie. */
+    /**
+     * Société en destinataire principal, tous les responsables actifs ayant une
+     * adresse en copie. Si la société n'a pas d'adresse, le premier responsable
+     * devient destinataire principal et les autres restent en copie.
+     */
     private Destinataires destinatairesSociete(Integer societeId) {
         Societe societe = societeRepository.findById(societeId).orElse(null);
-        String emailSociete = societe != null && societe.getEmail() != null
-                && !societe.getEmail().isBlank() ? societe.getEmail().trim() : null;
-        String emailResponsable = responsableRepository.findBySocieteIdAndActifTrue(societeId)
-                .stream()
-                .map(ClientResponsable::getEmail)
-                .filter(email -> email != null && !email.isBlank())
-                .findFirst()
-                .map(String::trim)
-                .orElse(null);
-        if (emailSociete == null && emailResponsable == null) {
-            throw new BusinessException(
-                    "Ni la société ni un responsable actif n'a d'adresse e-mail. "
-                            + "Renseignez une adresse avant l'envoi.");
+        String emailSociete = societe != null ? emailPropre(societe.getEmail()) : null;
+        List<String> emailsResponsables = new ArrayList<>();
+        for (ClientResponsable responsable
+                : responsableRepository.findBySocieteIdAndActifTrue(societeId)) {
+            ajouterEmail(emailsResponsables, responsable.getEmail());
         }
-        return emailSociete != null
-                ? new Destinataires(emailSociete, emailResponsable)
-                : new Destinataires(emailResponsable, null);
+        return repartirDestinataires(emailSociete, emailsResponsables,
+                "Ni la société ni un responsable actif n'a d'adresse e-mail. "
+                        + "Renseignez une adresse avant l'envoi.");
     }
 
     /**
-     * Société en destinataire principal, responsable en copie. Si la société n'a
-     * pas d'adresse, le responsable devient destinataire principal (sans copie).
+     * Société en destinataire principal, tous les responsables du client en
+     * copie. Si la société n'a pas d'adresse, le premier responsable devient
+     * destinataire principal et les autres restent en copie.
      */
     private Destinataires destinataires(DemandeService demande) {
-        String emailSociete = null;
         Societe societe = demande.getSociete();
-        if (societe != null && societe.getEmail() != null && !societe.getEmail().isBlank()) {
-            emailSociete = societe.getEmail().trim();
+        String emailSociete = societe != null ? emailPropre(societe.getEmail()) : null;
+
+        List<String> emailsResponsables = new ArrayList<>();
+        ClientResponsable responsableDemande = demande.getClientResponsable();
+        if (responsableDemande != null) {
+            ajouterEmail(emailsResponsables, responsableDemande.getEmail());
         }
-        String emailResponsable = null;
-        ClientResponsable responsable = demande.getClientResponsable();
-        if (responsable != null && responsable.getEmail() != null
-                && !responsable.getEmail().isBlank()) {
-            emailResponsable = responsable.getEmail().trim();
+        if (societe != null) {
+            for (ClientResponsable responsable :
+                    responsableRepository.findBySocieteIdAndActifTrue(societe.getId())) {
+                ajouterEmail(emailsResponsables, responsable.getEmail());
+            }
         }
 
-        if (emailSociete == null && emailResponsable == null) {
-            throw new BusinessException(
-                    "Ni la société ni le responsable client n'a d'adresse e-mail. "
-                            + "Renseignez une adresse sur la fiche client avant l'envoi.");
+        return destinataires(emailSociete, emailsResponsables);
+    }
+
+    private Destinataires destinataires(String emailSociete, List<String> emailsResponsables) {
+        return repartirDestinataires(emailSociete, emailsResponsables,
+                "Ni la société ni le responsable client n'a d'adresse e-mail. "
+                        + "Renseignez une adresse sur la fiche client avant l'envoi.");
+    }
+
+    /** Société principale ; à défaut, premier responsable principal et les autres en copie. */
+    private Destinataires repartirDestinataires(String emailSociete,
+                                                List<String> emailsResponsables,
+                                                String messageErreur) {
+        if (emailSociete != null) {
+            return new Destinataires(emailSociete, List.copyOf(emailsResponsables));
         }
-        return emailSociete != null
-                ? new Destinataires(emailSociete, emailResponsable)
-                : new Destinataires(emailResponsable, null);
+        if (!emailsResponsables.isEmpty()) {
+            return new Destinataires(emailsResponsables.get(0),
+                    List.copyOf(emailsResponsables.subList(1, emailsResponsables.size())));
+        }
+        throw new BusinessException(messageErreur);
+    }
+
+    private static String emailPropre(String email) {
+        return email != null && !email.isBlank() ? email.trim() : null;
+    }
+
+    private static void ajouterEmail(List<String> emails, String email) {
+        String propre = emailPropre(email);
+        if (propre == null) {
+            return;
+        }
+        if (emails.stream().noneMatch(existant -> existant.equalsIgnoreCase(propre))) {
+            emails.add(propre);
+        }
     }
 
     /** Envoi avec copie optionnelle au personnel du cabinet (contact actif). */
     private void envoyer(Destinataires destinataires, List<Integer> contactPersonnelIds,
                          String objet, String corps, List<PieceJointeEmail> pieces) {
-        if (contactPersonnelIds == null || contactPersonnelIds.isEmpty()) {
-            verifierEnvoi(mailService.envoyerDocumentsClient(
-                    destinataires.principal(), destinataires.copie(), objet, corps, pieces));
-        } else {
-            verifierEnvoi(mailService.envoyerDocumentsClient(
-                    destinataires.principal(),
-                    copies(destinataires.copie(), contactPersonnelIds),
-                    objet, corps, pieces));
-        }
+        verifierEnvoi(mailService.envoyerDocumentsClient(
+                destinataires.principal(),
+                copies(destinataires.copies(), contactPersonnelIds),
+                objet, corps, pieces));
     }
 
-    /** Construit la liste des copies : responsable client puis contacts du personnel choisis. */
-    private List<String> copies(String copieResponsable, List<Integer> contactPersonnelIds) {
+    /** Copies : responsables du client puis contacts du personnel (dédupliqués). */
+    private List<String> copies(List<String> copiesResponsables, List<Integer> contactPersonnelIds) {
         List<String> copies = new ArrayList<>();
-        if (copieResponsable != null && !copieResponsable.isBlank()) {
-            copies.add(copieResponsable.trim());
+        if (copiesResponsables != null) {
+            for (String email : copiesResponsables) {
+                ajouterEmail(copies, email);
+            }
         }
         if (contactPersonnelRepository != null && contactPersonnelIds != null) {
             for (Integer id : contactPersonnelIds) {
                 if (id == null) continue;
-                contactPersonnelRepository.findByIdAndActifTrue(id).ifPresent(contact -> {
-                    String email = contact.getEmail();
-                    if (email != null && !email.isBlank() && !copies.contains(email.trim())) {
-                        copies.add(email.trim());
-                    }
-                });
+                contactPersonnelRepository.findByIdAndActifTrue(id).ifPresent(contact ->
+                        ajouterEmail(copies, contact.getEmail()));
             }
         }
         return copies;
     }
 
-    private record Destinataires(String principal, String copie) {
+    private record Destinataires(String principal, List<String> copies) {
     }
 
     private boolean estDebours(Facture facture) {

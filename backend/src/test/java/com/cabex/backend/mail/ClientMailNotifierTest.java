@@ -92,14 +92,14 @@ class ClientMailNotifierTest {
         when(documentService.factureProforma(101)).thenReturn("p1".getBytes(StandardCharsets.UTF_8));
         when(documentService.factureValideeDocument(60)).thenReturn("debours".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), anyString(), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerProformas(101);
 
         ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), eq("responsable@cabex.mg"), anyString(), anyString(),
+                eq("societe@cabex.mg"), eq(List.of("responsable@cabex.mg")), anyString(), anyString(),
                 pieces.capture());
         assertEquals(3, pieces.getValue().size());
         assertTrue(pieces.getValue().get(0).nomFichier().startsWith("recapitulatif-"));
@@ -131,13 +131,13 @@ class ClientMailNotifierTest {
         when(documentService.factureProforma(101))
                 .thenReturn("p1".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerProformas(101);
 
         verify(mailService).envoyerDocumentsClient(
-                eq("responsable@cabex.mg"), org.mockito.ArgumentMatchers.<String>isNull(),
+                eq("responsable@cabex.mg"), eq(List.<String>of()),
                 anyString(), anyString(), anyList());
     }
 
@@ -154,7 +154,7 @@ class ClientMailNotifierTest {
         when(documentService.facturationClientPdf(1, null, null, "desc", null))
                 .thenReturn(pdfFacturation);
         when(mailService.envoyerDocumentsClient(
-                anyString(), anyString(), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerFactureValidee(55);
@@ -162,7 +162,7 @@ class ClientMailNotifierTest {
         ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
                 eq("societe@cabex.mg"),
-                eq("responsable@cabex.mg"),
+                eq(List.of("responsable@cabex.mg")),
                 contains("00001EXT/TNR/2026"),
                 argThat(corps -> corps.contains("l'ensemble de votre facturation")),
                 pieces.capture());
@@ -188,14 +188,14 @@ class ClientMailNotifierTest {
         when(documentService.facturationClientPdf(1, null, null, "desc", null))
                 .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), anyString(), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerFactureValidee(56);
 
         ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), eq("responsable@cabex.mg"),
+                eq("societe@cabex.mg"), eq(List.of("responsable@cabex.mg")),
                 contains("00002ABO-TNR/2026"), anyString(), pieces.capture());
         assertEquals(2, pieces.getValue().size());
         assertTrue(pieces.getValue().get(0).nomFichier().contains("00002ABO-TNR-2026"));
@@ -216,14 +216,14 @@ class ClientMailNotifierTest {
         when(documentService.factureValideeDocument(55))
                 .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerFactureValidee(55);
 
         ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
-                eq("responsable@cabex.mg"), org.mockito.ArgumentMatchers.<String>isNull(),
+                eq("responsable@cabex.mg"), eq(List.<String>of()),
                 anyString(), anyString(), pieces.capture());
         assertEquals(1, pieces.getValue().size());
         verify(documentService, never()).facturationClientPdf(any(), any(), any(), any(), any());
@@ -238,14 +238,14 @@ class ClientMailNotifierTest {
         when(documentService.recuPaiement(77))
                 .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), anyString(), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         assertDoesNotThrow(() -> notifier.notifierPaiement(77, "PAY-2026-00001", 55, demande));
 
         ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), eq("responsable@cabex.mg"),
+                eq("societe@cabex.mg"), eq(List.of("responsable@cabex.mg")),
                 contains("PAY-2026-00001"), anyString(), pieces.capture());
         assertEquals(2, pieces.getValue().size());
         assertTrue(pieces.getValue().get(1).nomFichier().startsWith("recu-"));
@@ -259,7 +259,7 @@ class ClientMailNotifierTest {
         when(documentService.recuPaiement(77))
                 .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(false);
 
         assertDoesNotThrow(() -> notifier.notifierPaiement(77, "PAY-2026-00001", 55, demande));
@@ -274,14 +274,14 @@ class ClientMailNotifierTest {
         when(documentService.recuPaiement(77))
                 .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), anyString(), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         assertDoesNotThrow(() -> notifier.onPaiementConfirme(
                 new com.cabex.backend.mail.PaiementMailEvent(77, "PAY-2026-00001", 55, 10)));
 
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), eq("responsable@cabex.mg"),
+                eq("societe@cabex.mg"), eq(List.of("responsable@cabex.mg")),
                 contains("PAY-2026-00001"), anyString(), anyList());
     }
 
@@ -296,38 +296,43 @@ class ClientMailNotifierTest {
         when(documentService.recuPaiement(77))
                 .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), anyString(), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.notifierPaiement(77, "PAY-2026-00001", 55, demande);
 
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), eq("responsable@cabex.mg"), anyString(),
+                eq("societe@cabex.mg"), eq(List.of("responsable@cabex.mg")), anyString(),
                 argThat(corps -> corps.matches(".*1.{0,2}250.{0,2}000 Ar.*")), anyList());
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void emailFacturationClientRappelleLesFiltresAppliques() {
         com.cabex.backend.client.entity.Societe societe =
                 com.cabex.backend.client.entity.Societe.builder()
                         .id(3).nomSociete("TechPro").email("societe@cabex.mg").build();
         when(societeRepository.findById(3)).thenReturn(java.util.Optional.of(societe));
-        when(responsableRepository.findBySocieteIdAndActifTrue(3)).thenReturn(List.of());
+        when(responsableRepository.findBySocieteIdAndActifTrue(3)).thenReturn(List.of(
+                ClientResponsable.builder().id(4).nomClient("Soa").email("soa@cabex.mg").build(),
+                ClientResponsable.builder().id(5).nomClient("Tiana").email("tiana@cabex.mg").build()));
         when(documentService.facturationClientPdf(
                 3, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "desc", "PRO-"))
                 .thenReturn("pdf".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerFacturationClient(
                 3, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), "desc", "PRO-");
 
+        ArgumentCaptor<List<String>> copies = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), org.mockito.ArgumentMatchers.<String>isNull(), anyString(),
+                eq("societe@cabex.mg"), copies.capture(), anyString(),
                 argThat(corps -> corps.contains("01/06/2026")
                         && corps.contains("30/06/2026") && corps.contains("PRO-")),
                 anyList());
+        assertEquals(List.of("soa@cabex.mg", "tiana@cabex.mg"), copies.getValue());
     }
 
     @Test
@@ -339,7 +344,7 @@ class ClientMailNotifierTest {
         when(documentService.factureValideeDocument(55))
                 .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(false);
 
         BusinessException ex = assertThrows(BusinessException.class,
@@ -388,7 +393,7 @@ class ClientMailNotifierTest {
         when(documentService.facturationClientPdf(1, null, null, "desc", null))
                 .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.envoyerFactureValidee(55);
@@ -433,13 +438,13 @@ class ClientMailNotifierTest {
         when(documentService.recuPaiement(77))
                 .thenReturn("recu".getBytes(StandardCharsets.UTF_8));
         when(mailService.envoyerDocumentsClient(
-                anyString(), nullable(String.class), anyString(), anyString(), anyList()))
+                anyString(), anyList(), anyString(), anyString(), anyList()))
                 .thenReturn(true);
 
         notifier.notifierPaiement(77, "PAY-2026-00001", 55, demande);
 
         verify(mailService).envoyerDocumentsClient(
-                eq("societe@cabex.mg"), eq("responsable@cabex.mg"),
+                eq("societe@cabex.mg"), eq(List.of("responsable@cabex.mg")),
                 anyString(), anyString(), anyList());
         verifyNoInteractions(contactPersonnelRepository);
     }
@@ -465,5 +470,58 @@ class ClientMailNotifierTest {
                 eq("societe@cabex.mg"), copies.capture(), anyString(), anyString(), anyList());
         assertTrue(copies.getValue().contains("jean@cabex.mg"));
         verifyNoInteractions(configurationService);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void tousLesResponsablesActifsDuClientSontEnCopie() {
+        DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
+        FactureValidee facture = FactureValidee.builder().id(55)
+                .referenceFactureValidee("00001EXT/TNR/2026").demande(demande).build();
+        when(factureValideeRepository.findById(55)).thenReturn(Optional.of(facture));
+        when(responsableRepository.findBySocieteIdAndActifTrue(1)).thenReturn(List.of(
+                ClientResponsable.builder().id(2).nomClient("Andry")
+                        .email("responsable@cabex.mg").build(),
+                ClientResponsable.builder().id(3).nomClient("Soa").email("soa@cabex.mg").build(),
+                ClientResponsable.builder().id(4).nomClient("Sans mail").build()));
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(documentService.facturationClientPdf(1, null, null, "desc", null))
+                .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), anyList(), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.envoyerFactureValidee(55);
+
+        ArgumentCaptor<List<String>> copies = ArgumentCaptor.forClass(List.class);
+        verify(mailService).envoyerDocumentsClient(
+                eq("societe@cabex.mg"), copies.capture(), anyString(), anyString(), anyList());
+        assertEquals(List.of("responsable@cabex.mg", "soa@cabex.mg"), copies.getValue());
+    }
+
+    @Test
+    void societeSansEmailPremierResponsablePrincipalEtLesAutresEnCopie() {
+        DemandeService demande = demande("responsable@cabex.mg", null);
+        when(responsableRepository.findBySocieteIdAndActifTrue(1)).thenReturn(List.of(
+                ClientResponsable.builder().id(3).nomClient("Soa").email("soa@cabex.mg").build(),
+                ClientResponsable.builder().id(4).nomClient("Tiana").email("tiana@cabex.mg").build()));
+        FactureValidee facture = FactureValidee.builder().id(55)
+                .referenceFactureValidee("00001EXT/TNR/2026").demande(demande).build();
+        when(factureValideeRepository.findById(55)).thenReturn(Optional.of(facture));
+        when(documentService.factureValideeDocument(55))
+                .thenReturn("facture".getBytes(StandardCharsets.UTF_8));
+        when(documentService.facturationClientPdf(1, null, null, "desc", null))
+                .thenReturn("facturation".getBytes(StandardCharsets.UTF_8));
+        when(mailService.envoyerDocumentsClient(
+                anyString(), anyList(), anyString(), anyString(), anyList()))
+                .thenReturn(true);
+
+        notifier.envoyerFactureValidee(55);
+
+        verify(mailService).envoyerDocumentsClient(
+                eq("responsable@cabex.mg"),
+                eq(List.of("soa@cabex.mg", "tiana@cabex.mg")),
+                anyString(), anyString(), anyList());
     }
 }

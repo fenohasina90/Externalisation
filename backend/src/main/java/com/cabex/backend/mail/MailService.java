@@ -76,7 +76,8 @@ public class MailService {
     }
 
     /**
-     * Envoie un e-mail au responsable client avec les documents PDF joints.
+     * Envoie un e-mail au client (société, responsables et copies éventuelles)
+     * avec les documents PDF joints.
      * Utilisé par les actions manuelles « Envoyer email » des fiches de factures.
      */
     public boolean envoyerDocumentsClient(String destinataire, String copie, String objet,
@@ -87,7 +88,7 @@ public class MailService {
         return envoyerDocumentsClient(destinataire, copies, objet, corpsHtml, pieces);
     }
 
-    /** Variante avec plusieurs copies (responsable client + personnel du cabinet). */
+    /** Variante avec plusieurs copies (responsables du client + personnel du cabinet). */
     public boolean envoyerDocumentsClient(String destinataire, List<String> copies, String objet,
                                           String corpsHtml, List<PieceJointeEmail> pieces) {
         return envoyerAvecPiecesJointes(destinataire, copies, objet, corpsHtml, pieces);

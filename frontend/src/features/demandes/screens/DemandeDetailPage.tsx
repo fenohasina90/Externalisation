@@ -174,7 +174,7 @@ export function DemandeDetailPage() {
     }
   }
 
-  /** Envoi manuel des proformas + récapitulatif au responsable client. */
+  /** Envoi manuel des proformas + récapitulatif au client (société et responsables). */
   const envoyerEmailProforma = async (facture: Facture, contactPersonnelIds: number[]) => {
     setEnvoiEmail(facture.id)
     setErreur(null)
@@ -189,7 +189,7 @@ export function DemandeDetailPage() {
     }
   }
 
-  /** Envoi manuel d'une facture validée au responsable client. */
+  /** Envoi manuel d'une facture validée au client (société et responsables). */
   const envoyerEmailValidee = async (facture: FactureValidee, contactPersonnelIds: number[]) => {
     setEnvoiEmail(facture.id)
     setErreur(null)
@@ -776,7 +776,7 @@ function FacturesTab({
                             className="btn-ghost"
                             disabled={envoiEmail === f.id}
                             onClick={() => onEnvoyerValidee(f)}
-                            title="Envoyer cette facture par e-mail au responsable client"
+                            title="Envoyer cette facture par e-mail au client et à ses responsables"
                           >
                             {envoiEmail === f.id ? 'Envoi…' : 'Envoyer email'}
                           </button>
@@ -822,7 +822,7 @@ function FacturesTab({
               className="btn-ghost"
               disabled={envoiEmail === f.id}
               onClick={() => onEnvoyerProforma(f)}
-              title="Envoyer le récapitulatif et les proformas par e-mail au responsable client"
+              title="Envoyer le récapitulatif et les proformas par e-mail au client et à ses responsables"
             >
               {envoiEmail === f.id ? 'Envoi…' : 'Envoyer email'}
             </button>
@@ -2414,7 +2414,7 @@ function FacturesAbonnementSection({
                                   className="btn-ghost"
                                   disabled={envoiEmail === f.id}
                                   onClick={() => onEnvoyerValidee(f)}
-                                  title="Envoyer cette facture par e-mail au responsable client"
+                                  title="Envoyer cette facture par e-mail au client et à ses responsables"
                                 >
                                   {envoiEmail === f.id ? 'Envoi…' : 'Envoyer email'}
                                 </button>
