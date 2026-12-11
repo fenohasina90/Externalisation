@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -156,11 +157,17 @@ public class ClientMailNotifier {
         }
 
         String corps = "<p>Bonjour,</p>"
-                + "<p>Vous trouverez en pièces jointes la fiche récapitulative et les factures "
-                + "de votre demande <strong>" + demande.getReferenceDemande() + "</strong>.</p>"
+                + "<p>Nous vous prions de trouver en pièces jointes la fiche récapitulative et "
+                + (parService ? "les factures proforma" : "la facture proforma")
+                + " de votre demande <strong>" + demande.getReferenceDemande() + "</strong>.</p>"
+                + "<p>Nous vous remercions de bien vouloir en prendre connaissance et de nous "
+                + "transmettre vos éventuelles observations avant validation.</p>"
+                + "<p>Nous restons à votre entière disposition pour toute information "
+                + "complémentaire et vous remercions pour votre collaboration.</p>"
                 + "<p>Cordialement,</p>";
         envoyer(destinataires, contactPersonnelIds,
-                "Documents de votre demande " + demande.getReferenceDemande() + " — CABEX",
+                nomClient(demande) + " — Facture proforma et récapitulatif – "
+                        + demande.getReferenceDemande() + " — CABINET EXCELLENT",
                 corps, pieces);
     }
 
@@ -200,15 +207,38 @@ public class ClientMailNotifier {
                     documentService.facturationClientPdf(societeId, null, null, "desc", null)));
         }
 
-        String corps = "<p>Bonjour,</p>"
-                + "<p>Vous trouverez en pièce jointe la facture <strong>" + reference
-                + "</strong> de votre demande " + demande.getReferenceDemande() + ".</p>"
-                + (facturationJointe
-                    ? "<p>Vous trouverez également le PDF de l'ensemble de votre situation de facturation.</p>"
+        boolean abonnement = facture.getMois() != null;
+        String objet;
+        String corps;
+        if (abonnement) {
+            String mois = moisEnLettres(facture.getMois());
+            objet = nomClient(demande) + " — Facture abonnement – " + mois
+                    + " — CABINET EXCELLENT";
+            corps = "<p>Bonjour,</p>"
+                    + "<p>Nous vous prions de trouver en pièce jointe votre facture "
+                    + "d'abonnement mensuel pour le mois de <strong>" + mois
+                    + "</strong>, d'un montant de <strong>" + montant(facture.getMontant())
+                    + "</strong>.</p>";
+        } else {
+            objet = nomClient(demande) + " — Facture " + reference + " — CABINET EXCELLENT";
+            corps = "<p>Bonjour,</p>"
+                    + "<p>Nous vous prions de trouver en pièce jointe votre facture <strong>"
+                    + reference + "</strong> d'un montant de <strong>"
+                    + montant(facture.getMontant()) + "</strong>.</p>";
+        }
+        corps += (facturationJointe
+                    ? "<p>Pour faciliter le suivi de votre dossier, le point de votre situation "
+                      + "de facturation se trouve également en pièce jointe.</p>"
                     : "")
+                + "<p>Nous vous remercions de bien vouloir procéder à son règlement dans un "
+                + "délai de </strong>5 jours</strong> à compter de la réception de ce message.</p>"
+                + "<p>Si votre règlement a déjà été effectué avant la réception de ce courriel, "
+                + "nous vous prions de ne pas en tenir compte et nous vous remercions pour "
+                + "votre réactivité.</p>"
+                + "<p>Nous restons à votre entière disposition pour toute information "
+                + "complémentaire et vous remercions pour votre collaboration.</p>"
                 + "<p>Cordialement,</p>";
-        envoyer(destinataires, contactPersonnelIds,
-                demande.getSociete().getNomSociete() + " — Facture " + reference + " — CABINET EXCELLENT", corps, pieces);
+        envoyer(destinataires, contactPersonnelIds, objet, corps, pieces);
     }
 
     /**
@@ -303,6 +333,37 @@ public class ClientMailNotifier {
         return String.format(Locale.FRANCE, "%,.0f Ar", paiement.getMontantPaye());
     }
 
+    /** Montant en ariary sans décimales : « 1 250 000 Ar ». */
+    private static String montant(BigDecimal valeur) {
+        if (valeur == null) {
+            return "0 Ar";
+        }
+        return String.format(Locale.FRANCE, "%,.0f Ar", valeur);
+    }
+
+    /** « Décembre 2026 » à partir du premier jour du mois facturé. */
+    private static String moisEnLettres(LocalDate mois) {
+        if (mois == null) {
+            return "";
+        }
+        String libelle = mois.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRANCE));
+        return libelle.substring(0, 1).toUpperCase(Locale.FRANCE) + libelle.substring(1);
+    }
+
+    /** Nom du client pour l'objet : société, sinon responsable, sinon « Client ». */
+    private String nomClient(DemandeService demande) {
+        if (demande.getSociete() != null && demande.getSociete().getNomSociete() != null
+                && !demande.getSociete().getNomSociete().isBlank()) {
+            return demande.getSociete().getNomSociete().trim();
+        }
+        if (demande.getClientResponsable() != null
+                && demande.getClientResponsable().getNomClient() != null
+                && !demande.getClientResponsable().getNomClient().isBlank()) {
+            return demande.getClientResponsable().getNomClient().trim();
+        }
+        return "Client";
+    }
+
     /**
      * Envoie le PDF de facturation d'un client avec les mêmes filtres que
      * l'export PDF de l'onglet « Facturation ». Les filtres appliqués sont
@@ -321,14 +382,19 @@ public class ClientMailNotifier {
         byte[] pdf = documentService.facturationClientPdf(
                 societeId, dateDebut, dateFin, ordre, recherche);
         String corps = "<p>Bonjour,</p>"
-                + "<p>Vous trouverez en pièce jointe le PDF de votre situation de facturation.</p>"
-                + "<p><strong>Filtres appliqués :</strong><br/>" + filtresFacturation(
+                + "<p>Nous vous prions de trouver en pièce jointe votre situation de "
+                + "facturation établie par CABEX.</p>"
+                + "<p><strong>Paramètres de l'export :</strong><br/>" + filtresFacturation(
                         dateDebut, dateFin, ordre, recherche) + "</p>"
-                + "<p>Nous restons à votre entière disposition pour toute information complémentaire et vous remercions pour votre collaboration.</p>"
-                + "<br/>"
+                + "<p>Pour toute question relative à une facture ou à un règlement, nous "
+                + "restons à votre entière disposition.</p>"
+                + "<p>Nous vous remercions pour votre collaboration.</p>"
                 + "<p>Cordialement,</p>";
+        String nomSociete = societeRepository.findById(societeId)
+                .map(Societe::getNomSociete)
+                .orElse("Client");
         envoyer(destinataires, contactPersonnelIds,
-                "Facturation — client " + destinataires + " — CABINET EXCELLENT",
+                nomSociete + " — Situation de facturation — CABINET EXCELLENT",
                 corps,
                 List.of(new PieceJointeEmail(
                         "facturation-client-" + societeId + ".pdf", pdf)));

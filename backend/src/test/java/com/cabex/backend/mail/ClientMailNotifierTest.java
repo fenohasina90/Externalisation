@@ -146,7 +146,8 @@ class ClientMailNotifierTest {
     void factureValideeEnvoieLaFactureEtLaFacturationDuClient() {
         DemandeService demande = demande("responsable@cabex.mg", "societe@cabex.mg");
         FactureValidee facture = FactureValidee.builder().id(55)
-                .referenceFactureValidee("00001EXT/TNR/2026").demande(demande).build();
+                .referenceFactureValidee("00001EXT/TNR/2026")
+                .montant(new BigDecimal("1000000")).demande(demande).build();
         when(factureValideeRepository.findById(55)).thenReturn(Optional.of(facture));
         byte[] pdfFacture = "facture".getBytes(StandardCharsets.UTF_8);
         byte[] pdfFacturation = "facturation".getBytes(StandardCharsets.UTF_8);
@@ -164,7 +165,8 @@ class ClientMailNotifierTest {
                 eq("societe@cabex.mg"),
                 eq(List.of("responsable@cabex.mg")),
                 contains("00001EXT/TNR/2026"),
-                argThat(corps -> corps.contains("l'ensemble de votre facturation")),
+                argThat(corps -> corps.contains("le point de votre situation de facturation")
+                        && corps.matches("(?s).*1.{0,2}000.{0,2}000 Ar.*")),
                 pieces.capture());
         assertEquals(2, pieces.getValue().size());
         assertEquals("facture-00001EXT-TNR-2026.pdf", pieces.getValue().get(0).nomFichier());
@@ -180,6 +182,7 @@ class ClientMailNotifierTest {
         FactureValidee mensuelle = FactureValidee.builder().id(56)
                 .referenceFactureValidee("00002ABO-TNR/2026")
                 .mois(LocalDate.of(2026, 11, 1))
+                .montant(new BigDecimal("250000"))
                 .factureGenerale(FactureValidee.builder().id(55).build())
                 .demande(demande).build();
         when(factureValideeRepository.findById(56)).thenReturn(Optional.of(mensuelle));
@@ -196,7 +199,9 @@ class ClientMailNotifierTest {
         ArgumentCaptor<List<PieceJointeEmail>> pieces = ArgumentCaptor.forClass(List.class);
         verify(mailService).envoyerDocumentsClient(
                 eq("societe@cabex.mg"), eq(List.of("responsable@cabex.mg")),
-                contains("00002ABO-TNR/2026"), anyString(), pieces.capture());
+                argThat(objet -> objet.contains("Facture abonnement")
+                        && objet.contains("Novembre 2026")),
+                argThat(corps -> corps.matches("(?s).*250.{0,2}000 Ar.*")), pieces.capture());
         assertEquals(2, pieces.getValue().size());
         assertTrue(pieces.getValue().get(0).nomFichier().contains("00002ABO-TNR-2026"));
         assertEquals("facturation-client-1.pdf", pieces.getValue().get(1).nomFichier());
